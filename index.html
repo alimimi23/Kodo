@@ -390,6 +390,9 @@ h1{font-size:56px;font-weight:600;line-height:1;letter-spacing:-0.035em;color:va
         <div class="obj-scroll" id="objArchiveWrap" style="display:none;border-bottom:1px solid var(--border)"><table class="obj-table" id="objArchiveTable"></table></div>
         <div class="obj-scroll"><table class="obj-table" id="objTable"></table></div>
       </div>
+      <div style="display:flex;justify-content:center;margin-top:28px;gap:10px">
+        <button class="btn-ghost" id="btnOpenProjection" style="padding:9px 18px;font-size:13px">🔀 Autre projection</button>
+      </div>
     </section>
 
     <!-- GEN -->
@@ -734,6 +737,25 @@ h1{font-size:56px;font-weight:600;line-height:1;letter-spacing:-0.035em;color:va
   </div>
 </div>
 
+<div class="overlay" id="modalProjection">
+  <div class="modal" style="position:relative;max-width:1180px;width:95%">
+    <button class="close-x" data-close="modalProjection">✕</button>
+    <h2 style="margin-bottom:6px">Autre projection</h2>
+    <p style="font-size:13px;color:var(--text-muted);margin-top:-4px">Projections alternatives pour comparer différents scénarios</p>
+    <div style="display:flex;gap:4px;background:var(--surface-elev);border:1px solid var(--border);border-radius:10px;padding:4px;margin:18px 0 20px;width:fit-content">
+      <button class="proj-tab active" data-proj="pessimistic" style="padding:8px 18px;border:none;background:var(--text);color:var(--bg);border-radius:7px;font-weight:600;font-size:13px;cursor:pointer">📉 Pessimiste</button>
+      <button class="proj-tab" data-proj="optimistic" style="padding:8px 18px;border:none;background:transparent;color:var(--text-muted);border-radius:7px;font-weight:600;font-size:13px;cursor:pointer">📈 Optimiste</button>
+    </div>
+    <div class="obj-wrapper">
+      <div class="obj-head-row">
+        <span class="obj-head-label">Début du mois en cours</span>
+        <input type="number" id="projStart" class="obj-balance-input" placeholder="0" step="0.01"/>
+      </div>
+      <div class="obj-scroll"><table class="obj-table" id="projTable"></table></div>
+    </div>
+  </div>
+</div>
+
 <div class="overlay" id="modalMesh">
   <div class="modal" style="position:relative;max-width:620px">
     <button class="close-x" data-close="modalMesh">✕</button>
@@ -921,13 +943,18 @@ async function loadAllData(){
   S.meshItems=tx.filter(t=>t.type==='mesh');
   S.personalExpenses=tx.filter(t=>t.type==='personal_expense');
   S.balance=balRes.data?balRes.data.balance:0;
-  // Load objectives
+  // Load objectives (3 scénarios : main, pessimistic, optimistic)
   const objs=objRes.data||[];
-  S.objData=MOIS.map((_,i)=>{
-    const found=objs.find(o=>o.month_index===i);
-    return found||{month_index:i,sorties:0,revenu:0,autre_revenu:0,formation:0,charges:0};
+  const buildScenario=sc=>MOIS.map((_,i)=>{
+    const found=objs.find(o=>o.month_index===i&&(o.scenario||'main')===sc);
+    return found||{month_index:i,sorties:0,revenu:0,autre_revenu:0,formation:0,charges:0,scenario:sc};
   });
-  S.objStart=objs.find(o=>o.month_index===0)?.starting_balance||0;
+  S.objData=buildScenario('main');
+  S.objDataPessimistic=buildScenario('pessimistic');
+  S.objDataOptimistic=buildScenario('optimistic');
+  S.objStart=objs.find(o=>o.month_index===0&&(o.scenario||'main')==='main')?.starting_balance||0;
+  S.objStartPessimistic=objs.find(o=>o.month_index===0&&o.scenario==='pessimistic')?.starting_balance||0;
+  S.objStartOptimistic=objs.find(o=>o.month_index===0&&o.scenario==='optimistic')?.starting_balance||0;
   S.tasks=tasksRes.data||[];
   S.genTemplate=tplRes.data?tplRes.data.template_text:'';
 }
@@ -1189,7 +1216,7 @@ function renderTreso(){
     const rounded=Math.floor(total/100)*100;
     if(rounded!==S.objStart){
       S.objStart=rounded;
-      sb.from('objectives').upsert({user_id:S.user.id,month_index:0,sorties:S.objData[0].sorties||0,revenu:S.objData[0].revenu||0,autre_revenu:S.objData[0].autre_revenu||0,formation:S.objData[0].formation||0,charges:S.objData[0].charges||0,starting_balance:rounded},{onConflict:'user_id,month_index'});
+      sb.from('objectives').upsert({user_id:S.user.id,scenario:'main',month_index:0,sorties:S.objData[0].sorties||0,revenu:S.objData[0].revenu||0,autre_revenu:S.objData[0].autre_revenu||0,formation:S.objData[0].formation||0,charges:S.objData[0].charges||0,starting_balance:rounded},{onConflict:'user_id,scenario,month_index'});
       if(el('objStart'))el('objStart').value=rounded;
       renderObj();
     }
@@ -1273,6 +1300,79 @@ function rowHtml(m,i,treso,isCur){
   </tr>`,fin};
 }
 function headRow(){return '<thead><tr><th>Mois</th><th>Début</th><th style="color:var(--red)">Sorties</th><th style="color:var(--status-listed)">Revenu</th><th style="color:#0a84ff">Autre</th><th style="color:#5EC79E">Formation</th><th style="color:var(--red)">Charges</th><th>Prêt étud.</th><th>Net</th><th>FIN</th></tr></thead>'}
+
+/* ============ PROJECTIONS ALTERNATIVES ============ */
+let currentProjScenario='pessimistic';
+let projTimer;
+function projData(){return currentProjScenario==='pessimistic'?S.objDataPessimistic:S.objDataOptimistic}
+function projStart(){return currentProjScenario==='pessimistic'?S.objStartPessimistic:S.objStartOptimistic}
+function setProjStart(v){if(currentProjScenario==='pessimistic')S.objStartPessimistic=v;else S.objStartOptimistic=v}
+function renderProjection(){
+  const data=projData();const start=projStart();
+  el('projStart').value=start||'';
+  let html=headRow()+'<tbody>';
+  let treso=start;
+  MOIS.forEach((m,i)=>{
+    const d=data[i];const pret=i>=13?240:0;
+    const net=(d.revenu||0)+(d.autre_revenu||0)+(d.formation||0)-(d.sorties||0)-(d.charges||0)-pret;
+    const fin=treso+net;
+    html+=`<tr>
+      <td>${m}</td>
+      <td style="color:var(--text-muted)">${fmt(treso)}</td>
+      <td><input type="number" value="${d.sorties||''}" data-i="${i}" data-f="sorties"/></td>
+      <td><input type="number" value="${d.revenu||''}" data-i="${i}" data-f="revenu"/></td>
+      <td><input type="number" value="${d.autre_revenu||''}" data-i="${i}" data-f="autre_revenu"/></td>
+      <td><input type="number" value="${d.formation||''}" data-i="${i}" data-f="formation"/></td>
+      <td><input type="number" value="${d.charges||''}" data-i="${i}" data-f="charges"/></td>
+      <td style="color:${pret?'var(--red)':'var(--text-subtle)'}">${pret?'-240 €':'—'}</td>
+      <td class="${net>=0?'obj-pos':'obj-neg'}">${net>=0?'+':''}${fmt(net)}</td>
+      <td style="font-weight:600;color:${fin>=treso?'var(--status-listed)':'var(--red)'}">${fmt(fin)}</td>
+    </tr>`;
+    treso=fin;
+  });
+  html+='</tbody>';
+  el('projTable').innerHTML=html;
+  document.querySelectorAll('#projTable input').forEach(inp=>inp.oninput=e=>{
+    const i=+inp.dataset.i,f=inp.dataset.f,v=parseFloat(e.target.value)||0;
+    projData()[i][f]=v;
+    clearTimeout(projTimer);projTimer=setTimeout(async()=>{
+      const d=projData()[i];
+      const row={user_id:S.user.id,scenario:currentProjScenario,month_index:i,sorties:d.sorties||0,revenu:d.revenu||0,autre_revenu:d.autre_revenu||0,formation:d.formation||0,charges:d.charges||0,starting_balance:i===0?projStart():0};
+      await sb.from('objectives').upsert(row,{onConflict:'user_id,scenario,month_index'});
+    },400);
+    updateProjCalculated();
+  });
+}
+function updateProjCalculated(){
+  const data=projData();let treso=projStart();
+  const tbody=document.querySelector('#projTable tbody');if(!tbody)return;
+  MOIS.forEach((m,i)=>{
+    const d=data[i];const pret=i>=13?240:0;
+    const net=(d.revenu||0)+(d.autre_revenu||0)+(d.formation||0)-(d.sorties||0)-(d.charges||0)-pret;
+    const fin=treso+net;
+    const tr=tbody.children[i];
+    if(tr){
+      if(tr.children[1])tr.children[1].textContent=fmt(treso);
+      const netCell=tr.children[8];
+      if(netCell){netCell.className=net>=0?'obj-pos':'obj-neg';netCell.textContent=(net>=0?'+':'')+fmt(net)}
+      const finCell=tr.children[9];
+      if(finCell){finCell.style.cssText='font-weight:600;color:'+(fin>=treso?'var(--status-listed)':'var(--red)');finCell.textContent=fmt(fin)}
+    }
+    treso=fin;
+  });
+}
+document.addEventListener('DOMContentLoaded',()=>{
+  const b=document.getElementById('btnOpenProjection');
+  if(b)b.onclick=()=>{currentProjScenario='pessimistic';document.querySelectorAll('.proj-tab').forEach(t=>{const a=t.dataset.proj==='pessimistic';t.classList.toggle('active',a);t.style.background=a?'var(--text)':'transparent';t.style.color=a?'var(--bg)':'var(--text-muted)'});renderProjection();openModal('modalProjection')};
+  document.querySelectorAll('.proj-tab').forEach(t=>t.onclick=()=>{
+    currentProjScenario=t.dataset.proj;
+    document.querySelectorAll('.proj-tab').forEach(x=>{const a=x.dataset.proj===currentProjScenario;x.classList.toggle('active',a);x.style.background=a?'var(--text)':'transparent';x.style.color=a?'var(--bg)':'var(--text-muted)'});
+    renderProjection();
+  });
+  const ps=document.getElementById('projStart');
+  if(ps)ps.oninput=e=>{setProjStart(parseFloat(e.target.value)||0);clearTimeout(projTimer);projTimer=setTimeout(async()=>{const d=projData()[0];await sb.from('objectives').upsert({user_id:S.user.id,scenario:currentProjScenario,month_index:0,sorties:d.sorties||0,revenu:d.revenu||0,autre_revenu:d.autre_revenu||0,formation:d.formation||0,charges:d.charges||0,starting_balance:projStart()},{onConflict:'user_id,scenario,month_index'})},400);renderProjection()};
+});
+
 function renderObj(){
   el('objStart').value=S.objStart||'';
   const now=new Date(),cur=(now.getFullYear()-2026)*12+(now.getMonth()-4);
@@ -1297,8 +1397,8 @@ function renderObj(){
     const i=+inp.dataset.i,f=inp.dataset.f,v=parseFloat(e.target.value)||0;
     S.objData[i][f]=v;
     clearTimeout(objTimer);objTimer=setTimeout(async()=>{
-      const row={user_id:S.user.id,month_index:i,sorties:S.objData[i].sorties||0,revenu:S.objData[i].revenu||0,autre_revenu:S.objData[i].autre_revenu||0,formation:S.objData[i].formation||0,charges:S.objData[i].charges||0,starting_balance:i===0?S.objStart:0};
-      await sb.from('objectives').upsert(row,{onConflict:'user_id,month_index'});
+      const row={user_id:S.user.id,scenario:'main',month_index:i,sorties:S.objData[i].sorties||0,revenu:S.objData[i].revenu||0,autre_revenu:S.objData[i].autre_revenu||0,formation:S.objData[i].formation||0,charges:S.objData[i].charges||0,starting_balance:i===0?S.objStart:0};
+      await sb.from('objectives').upsert(row,{onConflict:'user_id,scenario,month_index'});
     },400);
     updateObjCalculated();
   });
@@ -1333,7 +1433,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   const tg=document.getElementById('objArchiveToggle');
   if(tg)tg.onclick=()=>{objArchiveOpen=!objArchiveOpen;document.getElementById('objArchiveWrap').style.display=objArchiveOpen?'block':'none';document.getElementById('objArchiveLabel').textContent=(objArchiveOpen?'▾ Masquer':'▸ Voir')+' les mois précédents'};
 });
-el('objStart').oninput=e=>{S.objStart=parseFloat(e.target.value)||0;clearTimeout(objTimer);objTimer=setTimeout(async()=>{await sb.from('objectives').upsert({user_id:S.user.id,month_index:0,sorties:S.objData[0].sorties||0,revenu:S.objData[0].revenu||0,autre_revenu:S.objData[0].autre_revenu||0,formation:S.objData[0].formation||0,charges:S.objData[0].charges||0,starting_balance:S.objStart},{onConflict:'user_id,month_index'})},400);renderObj()};
+el('objStart').oninput=e=>{S.objStart=parseFloat(e.target.value)||0;clearTimeout(objTimer);objTimer=setTimeout(async()=>{await sb.from('objectives').upsert({user_id:S.user.id,scenario:'main',month_index:0,sorties:S.objData[0].sorties||0,revenu:S.objData[0].revenu||0,autre_revenu:S.objData[0].autre_revenu||0,formation:S.objData[0].formation||0,charges:S.objData[0].charges||0,starting_balance:S.objStart},{onConflict:'user_id,scenario,month_index'})},400);renderObj()};
 function updateFreezeBtn(){const b=el('btnFreeze');if(!b)return;b.innerHTML=S.objFrozen?'🔒 Figé':'🔓 Geler';b.style.color=S.objFrozen?'var(--status-listed)':'var(--text)';b.style.borderColor=S.objFrozen?'var(--status-listed)':'var(--border)'}
 document.addEventListener('DOMContentLoaded',()=>{const b=document.getElementById('btnFreeze');if(b)b.onclick=()=>{S.objFrozen=!S.objFrozen;localStorage.setItem('kodo_objFrozen',S.objFrozen?'1':'0');syncPrefs();updateFreezeBtn();if(!S.objFrozen)renderTreso();toast(S.objFrozen?'Valeur figée':'Auto-sync activé')}});
 
