@@ -259,7 +259,9 @@ html,body{background:var(--bg);letter-spacing:-.01em}
 .overlay{background:rgba(15,20,25,.35)}
 /* header flottant */
 header,:root[data-theme="light"] header{position:sticky;top:0;background:transparent;border:0;backdrop-filter:none;-webkit-backdrop-filter:none;z-index:50}
-.hdr{max-width:1240px;padding:14px 28px;gap:14px}
+.hdr{max-width:1240px;padding:14px 28px;gap:10px;box-sizing:border-box;width:100%}
+.hdr>*{flex-shrink:0}
+nav{flex-shrink:1;min-width:0}
 .brand{display:flex;align-items:center;gap:9px;font-size:16px;font-weight:600;padding:8px 14px 8px 9px;border-radius:14px}
 .brand .mk{width:26px;height:26px;border-radius:50%;border:1.5px solid var(--text);display:grid;place-items:center}
 .brand .mk b{width:9px;height:9px;border-radius:50%;background:var(--text)}
@@ -435,7 +437,9 @@ input,select,textarea{background:var(--solid);border-radius:12px;border-color:va
 .cal-day.selected{background:var(--text);color:var(--bg)}
 .task-item{background:var(--surface-elev);border:1px solid var(--border);border-radius:14px}
 .toast{border-radius:999px}
-@media (max-width:1360px){.live{display:none}#btnCeoTop{font-size:0;gap:0;padding:8px}#btnCeoTop span{font-size:12px}.user-badge span{display:none}}
+@media (max-width:1700px){.live{display:none}}
+@media (min-width:1701px){.hdr{max-width:1560px}}
+@media (max-width:1360px){#btnCeoTop{font-size:0;gap:0;padding:8px}#btnCeoTop span{font-size:12px}.user-badge span{display:none}}
 @media (max-width:980px){
   .hero,.dhead,.row2,.cols2,.trk{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.cards3,.grid{grid-template-columns:1fr}
   .hero h1,.page-head h1{font-size:40px}.darksec h2{font-size:34px}.chips,.live{display:none}.hl{justify-content:start}
@@ -2383,23 +2387,28 @@ function renderDash(){
   let t='';const root=[34,118];
   const l1=[[`compte ${Math.round(S.balance||0)}`,112,52],[`ventes ${Math.round(P.sales)}`,112,118],[`entrées ${Math.round(P.entries)}`,112,184]];
   l1.forEach(([n,x,y])=>{t+=`<path d="M${root[0]} ${root[1]} C 70 ${root[1]}, 70 ${y}, ${x} ${y}" fill="none" stroke="${ink}" stroke-opacity=".55"/>`});
-  const pays=(S.stockPayables||[]).slice(0,3).map(p=>[`${(p.description||'').slice(0,16)} · ${Math.round(p.amount)}`,'r']);
+  const pays=(S.stockPayables||[]).slice(0,3).map(p=>[`−${Math.round(p.amount).toLocaleString('fr-FR')} €`,'r',(p.description||'').split('·')[0].trim().slice(0,18)]);
   const l2=pays.length?pays:[['rien à payer','']];
-  l2.push([`tréso ${Math.round(P.total).toLocaleString('fr-FR')}`,'b']);
-  l2.forEach(([n,k],i)=>{const y=l2.length===1?118:30+i*(176/(l2.length-1));const src=l1[Math.min(i,2)];const c=k==='r'?red:k==='b'?blue:ink;
-    t+=`<path d="M${src[1]} ${src[2]} C 175 ${src[2]}, 175 ${y}, 226 ${y}" fill="none" stroke="${c}" stroke-opacity="${k?.75:.45}" ${k==='b'?'stroke-dasharray="3 3"':''}/><circle cx="226" cy="${y}" r="${k?6:4.5}" fill="${bg}" stroke="${c}"/>${k?`<circle cx="226" cy="${y}" r="2.5" fill="${c}"/>`:''}<text x="238" y="${y+3}" ${MONO} fill="${k?c:ink2}">${esc(n)}</text>`});
+  l2.push([`${Math.round(P.total).toLocaleString('fr-FR')} €`,'b','tréso estimée']);
+  l2.forEach(([n,k,sub],i)=>{const y=l2.length===1?118:30+i*(176/(l2.length-1));const src=l1[Math.min(i,2)];const c=k==='r'?red:k==='b'?blue:ink;
+    t+=`<path d="M${src[1]} ${src[2]} C 175 ${src[2]}, 175 ${y}, 226 ${y}" fill="none" stroke="${c}" stroke-opacity="${k?.75:.45}" ${k==='b'?'stroke-dasharray="3 3"':''}/><circle cx="226" cy="${y}" r="${k?6:4.5}" fill="${bg}" stroke="${c}"/>${k?`<circle cx="226" cy="${y}" r="2.5" fill="${c}"/>`:''}<text x="238" y="${y+3}" ${MONO} fill="${k?c:ink2}" font-weight="600">${esc(n)}</text>${sub?`<text x="238" y="${y+16}" ${MONO} fill="${ink2}">${esc(sub)}</text>`:''}`});
   t+=`<rect x="${root[0]-6}" y="${root[1]-6}" width="12" height="12" transform="rotate(45 ${root[0]} ${root[1]})" fill="${ink}"/><text x="${root[0]-6}" y="${root[1]+22}" ${MONO} fill="${ink2}">tréso</text>`;
   l1.forEach(([n,x,y])=>{t+=`<circle cx="${x}" cy="${y}" r="4.5" fill="${bg}" stroke="${ink}"/><text x="${x-6}" y="${y-10}" ${MONO} fill="${ink2}">${n}</text>`});
   el('dTree').innerHTML=t;
   el('dTreeF').innerHTML=`<div class="big">${(S.stockPayables||[]).length}<small> à payer</small></div><div class="mono">prochain jeudi<br>${frDate(thu)}</div>`;
   // 02 sonar
   let s='';const cx=86,cy=120;
-  for(let i=1;i<=6;i++){const r=i*30;s+=`<path d="M ${cx} ${cy-r} A ${r} ${r} 0 0 1 ${cx} ${cy+r}" fill="none" stroke="${ink}" stroke-opacity="${.5-i*.06}"/>`}
-  s+=`<rect x="${cx-7}" y="${cy-13}" width="14" height="26" rx="7" fill="none" stroke="${ink}"/><rect x="${cx-3}" y="${cy-6}" width="6" height="12" rx="3" fill="${blue}"/><text x="${cx-28}" y="${cy+30}" ${MONO} fill="${ink2}">ANNONCES</text>`;
+  [50,92,134].forEach((r,i)=>{const sp=Math.min(1.25,Math.asin(Math.min(1,100/r)));s+=`<path d="M ${cx+Math.cos(-sp)*r} ${cy+Math.sin(-sp)*r} A ${r} ${r} 0 0 1 ${cx+Math.cos(sp)*r} ${cy+Math.sin(sp)*r}" fill="none" stroke="${ink}" stroke-opacity="${.35-i*.08}" stroke-dasharray="${i?'2 4':''}"/>`});
+  s+=`<rect x="${cx-7}" y="${cy-13}" width="14" height="26" rx="7" fill="none" stroke="${ink}"/><rect x="${cx-3}" y="${cy-6}" width="6" height="12" rx="3" fill="${blue}"/>`;
   const ws=weekStart();
-  const pingBags=[...S.bags.filter(b=>b.status!=='sold'),...S.bags.filter(b=>b.status==='sold'&&b.sold_at&&new Date(b.sold_at)>=ws)].slice(0,9);
-  pingBags.forEach((b,i)=>{const n=pingBags.length,r=[60,105,150][i%3],a=n>1?-1.15+i*(2.3/(n-1)):0;const x=cx+Math.cos(a)*r,y=cy+Math.sin(a)*r;const k=b.status==='sold'?'sold':b.status==='listed'?'live':'todo';const c=k==='sold'?green:k==='todo'?red:blue;
-    s+=`<circle cx="${x}" cy="${y}" r="${k==='sold'?6:4}" fill="${k==='todo'?'none':c}" stroke="${c}"/>${k==='sold'?`<circle cx="${x}" cy="${y}" r="11" fill="none" stroke="${c}" stroke-opacity=".4"/>`:''}<text x="${x+9}" y="${y+3}" ${MONO} fill="${k==='todo'?red:ink2}">${esc((b.model||'').slice(0,12))}</text>`});
+  const abbr=m=>{const w=(m||'?').replace(/[^A-Za-zÀ-ÿ0-9 ]/g,'').split(/\s+/).filter(Boolean);const a=(w[0]||'?').slice(0,2).toUpperCase();const n=(w.find(x=>/^\d+$/.test(x))||'');return a+(n?n.slice(0,2):'')};
+  const groups=[[S.bags.filter(b=>b.status==='sold'&&b.sold_at&&new Date(b.sold_at)>=ws),50,green,'vendus'],[S.bags.filter(b=>b.status==='listed'),92,blue,'en ligne'],[S.bags.filter(b=>b.status==='stock'),134,ink2,'en stock']];
+  groups.forEach(([list,r,c,lab])=>{const span=Math.min(1.05,Math.asin(Math.min(1,88/r)));const n=Math.min(list.length,Math.max(1,Math.floor(2*span*r/25)+1));
+    list.slice(0,n).forEach((b,i)=>{const a=n>1?-span+i*(2*span/(n-1)):0;const x=cx+Math.cos(a)*r,y=cy+Math.sin(a)*r;const fill=c===ink2?bg:c;
+      s+=`<g><title>${esc(b.model+(b.variant?' · '+b.variant:''))}</title><circle cx="${x}" cy="${y}" r="11" fill="${fill}" stroke="${c}" stroke-width="1.2"/><text x="${x}" y="${y+3}" font-family="ui-monospace,SF Mono,Menlo,monospace" font-size="7.5" font-weight="600" fill="${c===ink2?ink:'#fff'}" text-anchor="middle">${esc(abbr(b.model))}</text></g>`});
+    if(list.length>n)s+=`<text x="${cx+Math.cos(span)*r+14}" y="${cy+Math.sin(span)*r+4}" ${MONO} fill="${ink2}">+${list.length-n}</text>`;
+    s+=`<text x="${cx+r-2}" y="${cy-r*0.0+(-6)}" ${MONO} fill="${c}" text-anchor="end" opacity=".0"></text>`});
+  s+=`<g ${MONO}><circle cx="8" cy="12" r="4" fill="${green}"/><text x="16" y="15" fill="${ink2}">vendu</text><circle cx="8" cy="26" r="4" fill="${blue}"/><text x="16" y="29" fill="${ink2}">en ligne</text><circle cx="8" cy="40" r="4" fill="${bg}" stroke="${ink2}"/><text x="16" y="43" fill="${ink2}">stock</text></g>`;
   s+=`<line x1="330" y1="12" x2="330" y2="220" stroke="${ink}" stroke-opacity=".5"/>`;for(let i=0;i<=12;i++){const y=12+i*17.3;s+=`<line x1="${i%2?324:320}" y1="${y}" x2="330" y2="${y}" stroke="${ink}" stroke-opacity=".5"/>`}
   s+=`<text x="${296-String(WEEK_GOAL).length*6}" y="8" ${MONO} fill="${ink2}">${WEEK_GOAL} SACS</text>`;
   el('dSonar').innerHTML=s;
@@ -2597,6 +2606,17 @@ function renderGlass(){try{renderLive();renderHeads();renderDash();renderTresoWf
 function renderAll(){renderStock();renderTreso();renderObj();renderCal();renderTasks();renderPadlocks();renderFlux();renderStats();populateGenStock();populateTaskBags();populateDatalists();updateFreezeBtn();initCalculs();if(S.genTemplate)el('genTemplate').value=S.genTemplate;renderGlass()}
 window.addEventListener('resize',renderTrendChart);
 initGlass();
+/* Synchro auto : recharge les données quand tu reviens sur l'onglet, toutes les 2 min, et au changement de jour */
+let _syncing=false,_lastSync=Date.now(),_lastDay=new Date().toDateString();
+async function autoSync(force){
+  if(_syncing||!S.user||document.hidden)return;
+  const a=document.activeElement;if(!force&&a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;
+  if(document.querySelector('.overlay.open'))return;
+  _syncing=true;try{await loadAllData();await loadShipments();renderAll();_lastSync=Date.now()}catch(e){console.warn('sync',e)}finally{_syncing=false}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-_lastSync>15000)autoSync()});
+window.addEventListener('focus',()=>{if(Date.now()-_lastSync>15000)autoSync()});
+setInterval(()=>{const d=new Date().toDateString();if(d!==_lastDay){_lastDay=d;autoSync(true)}else if(Date.now()-_lastSync>120000)autoSync()},30000);
 checkAuth();
 </script>
 </body>
