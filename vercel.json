@@ -1,0 +1,5 @@
+{
+  "functions": {
+    "api/ceo.js": { "maxDuration": 60 }
+  }
+}
