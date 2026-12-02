@@ -1,12 +1,15 @@
 <!DOCTYPE html>
-<html lang="fr" data-theme="dark">
+<html lang="fr" data-theme="light">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Kōdo</title>
 <link rel="icon" type="image/png" href="/kodo_icon.png"/>
 <link rel="apple-touch-icon" href="/kodo_icon.png"/>
-<meta name="theme-color" content="#0A0A0B"/>
+<meta name="theme-color" content="#2c6a47"/>
+<script>try{const t=localStorage.getItem('kodo_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t)}catch(_){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <style>
 :root{color-scheme:dark;--bg:#0A0A0B;--surface:#141416;--surface-elev:#1D1D20;--text:#F5F5F7;--text-muted:#A1A1A6;--text-subtle:#6E6E73;--accent:#C8CDD4;--accent-soft:rgba(200,205,212,0.08);--border:#1F1F22;--border-strong:#2E2E32;--status-stock:#A1A1A6;--status-listed:#5EC79E;--status-sold:#C8CDD4;--red:#FF6B6B;--chrome-grad:linear-gradient(180deg,#E8E8EB 0%,#B4B8C0 100%);--font:-apple-system,BlinkMacSystemFont,"SF Pro Display","Inter",sans-serif;--mono:"SF Mono",Menlo,Monaco,monospace}
@@ -235,6 +238,99 @@ h1{font-size:56px;font-weight:600;line-height:1;letter-spacing:-0.035em;color:va
 @media (max-width:560px){
   .grid{grid-template-columns:1fr;gap:28px}.f-tabs{gap:16px}.f-tab{font-size:13px}
   .filters{flex-direction:column;align-items:flex-start}.search{width:100%}.search input{width:100%}
+}
+
+/* ================= REFONTE UI 2026 · thème clair / sombre ================= */
+:root{color-scheme:dark;--font:'Inter',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;--bg:#0c100e;--surface:#161b18;--surface-elev:#1e2421;--text:#f2f5f3;--text-muted:#9aa59f;--text-subtle:#67716b;--accent:#b9c4be;--accent-soft:rgba(255,255,255,0.05);--border:#232a26;--border-strong:#323b36;--status-stock:#9aa59f;--status-listed:#5ec79e;--status-sold:#b9c4be;--radius:22px;--shadow:0 6px 28px rgba(0,0,0,0.28);
+  --hero:radial-gradient(55% 85% at 50% 0%,rgba(70,110,230,0.75),transparent 70%),radial-gradient(70% 120% at 0% 0%,#163d29,transparent 70%),radial-gradient(70% 120% at 100% 0%,#123322,transparent 70%),linear-gradient(180deg,#173f2b 0%,#1d4a34 45%,var(--bg) 100%)}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){color-scheme:light;--bg:#eef1ee;--surface:#ffffff;--surface-elev:#f4f6f4;--text:#111513;--text-muted:#6b756f;--text-subtle:#a3aca6;--accent:#7b847f;--accent-soft:rgba(17,21,19,0.05);--border:#e6ebe7;--border-strong:#d3dad5;--status-stock:#6b756f;--status-listed:#3f9b6e;--status-sold:#7b847f;--shadow:0 6px 28px rgba(20,40,30,0.07);
+  --hero:radial-gradient(55% 85% at 50% 0%,rgba(90,140,255,0.95),transparent 70%),radial-gradient(70% 120% at 0% 0%,#2f6e4a,transparent 70%),radial-gradient(70% 120% at 100% 0%,#245c3d,transparent 70%),linear-gradient(180deg,#2c6a47 0%,#6fa98a 62%,var(--bg) 100%)}}
+:root[data-theme="light"]{color-scheme:light;--bg:#eef1ee;--surface:#ffffff;--surface-elev:#f4f6f4;--text:#111513;--text-muted:#6b756f;--text-subtle:#a3aca6;--accent:#7b847f;--accent-soft:rgba(17,21,19,0.05);--border:#e6ebe7;--border-strong:#d3dad5;--status-stock:#6b756f;--status-listed:#3f9b6e;--status-sold:#7b847f;--shadow:0 6px 28px rgba(20,40,30,0.07);
+  --hero:radial-gradient(55% 85% at 50% 0%,rgba(90,140,255,0.95),transparent 70%),radial-gradient(70% 120% at 0% 0%,#2f6e4a,transparent 70%),radial-gradient(70% 120% at 100% 0%,#245c3d,transparent 70%),linear-gradient(180deg,#2c6a47 0%,#6fa98a 62%,var(--bg) 100%)}
+body{position:relative}
+#app{position:relative;z-index:1}
+#app::before{content:'';position:absolute;top:0;left:0;right:0;height:470px;background:var(--hero);z-index:-1;pointer-events:none}
+/* Header sur le dégradé */
+header,:root[data-theme="light"] header{background:transparent;border-bottom:none;position:relative;backdrop-filter:none;-webkit-backdrop-filter:none}
+.hdr{padding:22px 32px}
+.brand{color:#fff;display:flex;align-items:center;gap:9px}
+.brand::before{content:'';width:22px;height:22px;border-radius:7px;background:#fff;box-shadow:inset 0 0 0 6px #fff,inset 0 0 0 11px #2c6a47}
+nav{background:rgba(255,255,255,0.95);padding:5px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,0.10);gap:2px}
+:root[data-theme="dark"] nav{background:rgba(22,27,24,0.85)}
+nav button{color:#55605a;border-radius:999px;font-size:13px;padding:8px 14px}
+:root[data-theme="dark"] nav button{color:#9aa59f}
+nav button:hover{color:#111513}
+:root[data-theme="dark"] nav button:hover{color:#fff}
+nav button.active,:root[data-theme="dark"] nav button.active{background:#111513;color:#fff}
+:root[data-theme="dark"] nav button.active{background:#f2f5f3;color:#111513}
+.user-badge{background:rgba(255,255,255,0.18);color:#fff;border-radius:999px;padding:5px 12px 5px 6px}
+.user-badge:hover{background:rgba(255,255,255,0.28)}
+.theme-btn{border:none;background:rgba(255,255,255,0.18);color:#fff;border-radius:50%;width:36px;height:36px}
+.theme-btn:hover{background:rgba(255,255,255,0.28);color:#fff}
+/* Titres de page */
+main{padding:34px 32px 96px}
+.page-head{margin-bottom:34px}
+h1{color:#fff;font-size:52px;letter-spacing:-0.045em}
+.sub{color:rgba(255,255,255,0.78)}
+.sub span{color:#fff}
+/* Boutons */
+.btn-chrome{background:#fff;color:#111513;border:none;border-radius:999px;padding:11px 20px;box-shadow:0 6px 20px rgba(0,0,0,0.12)}
+.btn-ghost{border-radius:999px}
+.page-head .btn-ghost{border-color:rgba(255,255,255,0.4);color:#fff}
+/* Cartes */
+.tres-card,.tres-section,.obj-wrapper,.gen-panel,.cal-panel,.task-panel,.modal,.auth-box{border:none;border-radius:var(--radius);box-shadow:var(--shadow)}
+.tres-section{padding:22px 24px}
+.tres-section-head{border-bottom:none;margin-bottom:6px;padding-bottom:6px}
+.tres-section-title{font-size:15px;font-weight:600}
+.tres-section-total{font-weight:600;color:var(--text);font-variant-numeric:tabular-nums}
+.tres-row{background:var(--surface-elev);border-bottom:none;border-radius:14px;padding:12px 14px;margin-top:8px}
+.tres-amount{font-variant-numeric:tabular-nums}
+.add-row-btn{border-radius:14px;border-style:solid;border-color:var(--border)}
+.icon-btn{border-radius:50%}
+input,select,textarea{border-radius:12px}
+.modal{border-radius:26px}
+.overlay{background:rgba(10,20,15,0.45)}
+/* KPI héros : Trésorerie + Stats */
+#view-treso>.page-head+.tres-grid,#view-stats>.page-head+.tres-grid{margin-bottom:34px;align-items:end}
+#view-treso>.page-head+.tres-grid .tres-card,#view-stats>.page-head+.tres-grid .tres-card{background:transparent;box-shadow:none;padding:0 4px;color:#fff}
+#view-treso>.page-head+.tres-grid .tres-card-label,#view-stats>.page-head+.tres-grid .tres-card-label{color:rgba(255,255,255,0.82);text-transform:none;letter-spacing:0;font-size:14px;font-weight:500}
+#view-treso>.page-head+.tres-grid .tres-card-value,#view-stats>.page-head+.tres-grid .tres-card-value{color:#fff !important;font-size:56px;letter-spacing:-0.05em;line-height:1.05}
+#view-treso>.page-head+.tres-grid .tres-card:nth-child(2){text-align:center}
+#view-treso>.page-head+.tres-grid .tres-card:nth-child(3),#view-stats>.page-head+.tres-grid .tres-card:nth-child(3){text-align:right}
+#view-treso #totalTreso{font-size:76px}
+#view-stats>.page-head+.tres-grid .tres-card:nth-child(2){text-align:center}
+#view-stats>.page-head+.tres-grid p{color:rgba(255,255,255,0.75) !important}
+#balanceInput{color:#fff;font-size:56px !important;font-weight:600 !important;letter-spacing:-0.05em;padding:0 !important;line-height:1.05}
+#balanceInput::placeholder{color:rgba(255,255,255,0.5)}
+/* Filtres stock : barre blanche */
+.filters{background:var(--surface);border-bottom:none;border-radius:18px;padding:14px 20px;box-shadow:var(--shadow)}
+.f-tab{padding-bottom:0;margin-bottom:0}
+.f-tab.active::after{bottom:-15px;height:2px}
+.sub-filters select{background:var(--surface);border-radius:999px;box-shadow:var(--shadow)}
+/* Cartes sacs */
+.typo-card{border:none;border-radius:var(--radius);box-shadow:var(--shadow)}
+.typo-card.card-stock,.typo-card.card-listed,.typo-card.card-sold{border:none}
+.status{border:none;border-radius:999px;background:rgba(255,255,255,0.9)}
+:root[data-theme="dark"] .status{background:rgba(12,16,14,0.8)}
+/* Objectifs */
+.obj-table th,.obj-table th:first-child{background:var(--surface-elev)}
+.obj-table tr.current td{background:rgba(63,155,110,0.08)}
+.obj-head-row{border-bottom:1px solid var(--border)}
+/* Tâches */
+.cal-day{border-radius:14px}
+.task-item{border:none;border-radius:14px}
+/* Toast */
+.toast{border-radius:999px}
+@media (max-width:900px){
+  #app::before{height:600px;background:var(--hero)}
+  #view-treso>.page-head+.tres-grid,#view-stats>.page-head+.tres-grid{gap:18px}
+  .hdr{padding:16px 20px}
+  nav,:root[data-theme="light"] nav{border-radius:22px 22px 0 0;background:rgba(255,255,255,0.94);box-shadow:0 -6px 24px rgba(0,0,0,0.08)}
+  :root[data-theme="dark"] nav{background:rgba(22,27,24,0.94)}
+  main{padding:20px 20px 110px}h1{font-size:40px}
+  #view-treso>.page-head+.tres-grid .tres-card,#view-stats>.page-head+.tres-grid .tres-card{text-align:left !important}
+  #view-treso>.page-head+.tres-grid .tres-card-value,#balanceInput,#view-stats>.page-head+.tres-grid .tres-card-value{font-size:42px !important}
+  #view-treso #totalTreso{font-size:52px}
 }
 </style>
 </head>
@@ -982,7 +1078,7 @@ const moon='<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
 function updateThemeIcon(){const e=document.documentElement.getAttribute('data-theme');const d=e==='dark'||(!e&&window.matchMedia('(prefers-color-scheme: dark)').matches);el('themeIcon').innerHTML=d?sun:moon}
 updateThemeIcon();
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',updateThemeIcon);
-el('themeBtn').onclick=()=>{const c=document.documentElement.getAttribute('data-theme');const sd=window.matchMedia('(prefers-color-scheme: dark)').matches;const a=c||(sd?'dark':'light');document.documentElement.setAttribute('data-theme',a==='dark'?'light':'dark');updateThemeIcon()};
+el('themeBtn').onclick=()=>{const c=document.documentElement.getAttribute('data-theme');const sd=window.matchMedia('(prefers-color-scheme: dark)').matches;const a=c||(sd?'dark':'light');const nt=a==='dark'?'light':'dark';document.documentElement.setAttribute('data-theme',nt);try{localStorage.setItem('kodo_theme',nt)}catch(_){}updateThemeIcon();try{renderAll()}catch(_){}};
 
 /* ============ STOCK ============ */
 function openBagModal(b){
