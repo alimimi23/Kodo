@@ -349,6 +349,21 @@ h1{font-size:56px;font-weight:600;line-height:1;letter-spacing:-0.035em;color:va
       <div class="tres-section">
         <div class="tres-section-head">
           <div>
+            <div class="tres-section-title">Stock à payer</div>
+            <div style="font-size:11px;color:var(--text-subtle);margin-top:2px">Déduit directement de la trésorerie totale</div>
+          </div>
+          <div class="tres-section-total" id="payableTotal">0 €</div>
+        </div>
+        <div id="payableList"></div>
+        <div style="display:flex;gap:8px;padding:10px 0">
+          <input id="payableDesc" placeholder="Ex : Commande 1 · 8 sacs Sandy" style="flex:2"/>
+          <input id="payableAmount" type="number" step="0.01" placeholder="Montant €" style="flex:1"/>
+          <button class="btn-ghost" id="btnAddPayable" style="padding:7px 14px;font-size:12.5px">+ Ajouter</button>
+        </div>
+      </div>
+      <div class="tres-section">
+        <div class="tres-section-head">
+          <div>
             <div class="tres-section-title">Sorties / dépenses</div>
             <div style="font-size:11px;color:var(--text-subtle);margin-top:2px">Comptabilisées dans Objectifs du mois en cours</div>
           </div>
@@ -853,7 +868,7 @@ const SB_URL='https://xovjdmkoyasjwigrlhrq.supabase.co';
 const SB_KEY='sb_publishable_E_AzWR0KdYNaw6oBC5-l-g_F8R0sBPw';
 const sb=window.supabase.createClient(SB_URL,SB_KEY);
 
-const S={user:null,bags:[],entries:[],expenses:[],meshItems:[],personalExpenses:[],balance:0,objStart:0,objFrozen:localStorage.getItem('kodo_objFrozen')==='1',objData:[],tasks:[],genTemplate:'',padlockLots:[],padlockSales:[],stockFilter:'all',stockBrand:'',stockPlatform:'',stockCondition:'',stockSort:'created_desc',stockSearch:'',calDate:new Date(),selectedDate:toISODate(new Date()),confirmCallback:null,currentBagId:null,pendingHidden:new Set(),pendingTimers:new Map(),pendingPadlocks:new Set(),pendingPadlockTimers:new Map(),fluxChecked:new Set(JSON.parse(localStorage.getItem('kodo_fluxChecked')||'[]')),fluxLotQty:JSON.parse(localStorage.getItem('kodo_fluxLotQty')||'{}'),fluxDeadline:localStorage.getItem('kodo_fluxDeadline')||'',currentFluxCat:null};
+const S={user:null,bags:[],entries:[],expenses:[],meshItems:[],personalExpenses:[],stockPayables:[],balance:0,objStart:0,objFrozen:localStorage.getItem('kodo_objFrozen')==='1',objData:[],tasks:[],genTemplate:'',padlockLots:[],padlockSales:[],stockFilter:'all',stockBrand:'',stockPlatform:'',stockCondition:'',stockSort:'created_desc',stockSearch:'',calDate:new Date(),selectedDate:toISODate(new Date()),confirmCallback:null,currentBagId:null,pendingHidden:new Set(),pendingTimers:new Map(),pendingPadlocks:new Set(),pendingPadlockTimers:new Map(),fluxChecked:new Set(JSON.parse(localStorage.getItem('kodo_fluxChecked')||'[]')),fluxLotQty:JSON.parse(localStorage.getItem('kodo_fluxLotQty')||'{}'),fluxDeadline:localStorage.getItem('kodo_fluxDeadline')||'',currentFluxCat:null};
 const MOIS=['Mai 2026','Juin 2026','Juillet 2026','Août 2026','Septembre 2026','Octobre 2026','Novembre 2026','Décembre 2026','Janvier 2027','Février 2027','Mars 2027','Avril 2027','Mai 2027','Juin 2027','Juillet 2027','Août 2027','Septembre 2027','Octobre 2027','Novembre 2027','Décembre 2027','Janvier 2028','Février 2028','Mars 2028','Avril 2028','Mai 2028','Juin 2028','Juillet 2028','Août 2028','Septembre 2028','Octobre 2028','Novembre 2028','Décembre 2028'];
 const DEFAULT_BRANDS=['Louis Vuitton','Céline','Gucci','Chanel','Dior'];
 function populateDatalists(){
@@ -942,6 +957,7 @@ async function loadAllData(){
   S.expenses=tx.filter(t=>t.type==='expense');
   S.meshItems=tx.filter(t=>t.type==='mesh');
   S.personalExpenses=tx.filter(t=>t.type==='personal_expense');
+  S.stockPayables=tx.filter(t=>t.type==='stock_payable');
   S.balance=balRes.data?balRes.data.balance:0;
   // Load objectives (3 scénarios : main, pessimistic, optimistic)
   const objs=objRes.data||[];
@@ -1208,7 +1224,16 @@ function renderTreso(){
       </div>`
     }).join('')
   }
-  const total=S.balance+stockValue+salesTotal+entriesTotal;
+  // Stock à payer (déduit directement de la tréso totale)
+  const payT=payableTotal();
+  el('payableTotal').textContent=payT?'-'+fmt(payT):'0 €';
+  el('payableList').innerHTML=!S.stockPayables.length?'<div class="empty" style="padding:20px">Aucun stock à payer.</div>':S.stockPayables.map(p=>`<div class="tres-row">
+      <div class="tres-check" onclick="paidPayable('${p.id}')" title="Payé · retirer"></div>
+      <div class="tres-info"><div class="tres-desc">${esc(p.description)}</div>${p.date?`<div class="tres-meta">Ajouté le ${new Date(p.date).toLocaleDateString('fr-FR',{day:'2-digit',month:'short'})}</div>`:''}</div>
+      <div class="tres-amount neg" onclick="editPayable('${p.id}')" title="Modifier le montant">-${fmt2(p.amount)}</div>
+      <div class="tres-actions"><button class="icon-btn danger" onclick="delPayable('${p.id}')">✕</button></div>
+    </div>`).join('');
+  const total=S.balance+stockValue+salesTotal+entriesTotal-payT;
   el('totalTreso').textContent=fmt(total);
   el('totalTreso').style.color=total>=0?'var(--text)':'var(--red)';
   // Auto-sync objStart si pas gelé
@@ -1373,19 +1398,32 @@ document.addEventListener('DOMContentLoaded',()=>{
   if(ps)ps.oninput=e=>{setProjStart(parseFloat(e.target.value)||0);clearTimeout(projTimer);projTimer=setTimeout(async()=>{const d=projData()[0];await sb.from('objectives').upsert({user_id:S.user.id,scenario:currentProjScenario,month_index:0,sorties:d.sorties||0,revenu:d.revenu||0,autre_revenu:d.autre_revenu||0,formation:d.formation||0,charges:d.charges||0,starting_balance:projStart()},{onConflict:'user_id,scenario,month_index'})},400);renderProjection()};
 });
 
+function objCurIdx(){const now=new Date();return Math.min(MOIS.length-1,Math.max(0,(now.getFullYear()-2026)*12+(now.getMonth()-4)))}
+function objNet(i,cur){
+  const d=S.objData[i];const pret=i>=13?240:0;
+  const sortiesVal=i===cur?sortiesMoisCourant():(d.sorties||0);
+  return (d.revenu||0)+(d.autre_revenu||0)+(d.formation||0)-sortiesVal-(d.charges||0)-pret;
+}
+// "Début du mois en cours" = début du mois actuel. Les mois suivants partent de là,
+// les mois archivés sont recalculés à rebours (FIN du mois précédent = début du mois en cours).
+function objStarts(cur){
+  const st=new Array(MOIS.length);st[cur]=S.objStart||0;
+  for(let i=cur+1;i<MOIS.length;i++)st[i]=st[i-1]+objNet(i-1,cur);
+  for(let i=cur-1;i>=0;i--)st[i]=st[i+1]-objNet(i,cur);
+  return st;
+}
 function renderObj(){
   el('objStart').value=S.objStart||'';
-  const now=new Date(),cur=(now.getFullYear()-2026)*12+(now.getMonth()-4);
-  const cutoff=Math.max(0,cur-1); // Afficher à partir de M-1
-  let treso=S.objStart;
+  const cur=objCurIdx();
+  const cutoff=cur; // Mois passés → archive, le mois en cours est la 1re ligne
+  const starts=objStarts(cur);
   let archiveHtml=headRow()+'<tbody>';
   let mainHtml=headRow()+'<tbody>';
   let archiveCount=0;
   MOIS.forEach((m,i)=>{
-    const r=rowHtml(m,i,treso,i===cur);
+    const r=rowHtml(m,i,starts[i],i===cur);
     if(i<cutoff){archiveHtml+=r.html;archiveCount++}
     else{mainHtml+=r.html}
-    treso=r.fin;
   });
   archiveHtml+='</tbody>';mainHtml+='</tbody>';
   el('objTable').innerHTML=mainHtml;
@@ -1404,14 +1442,12 @@ function renderObj(){
   });
 }
 function updateObjCalculated(){
-  const now=new Date(),cur=(now.getFullYear()-2026)*12+(now.getMonth()-4);
-  const cutoff=Math.max(0,cur-1);
-  let treso=S.objStart;
+  const cur=objCurIdx();
+  const cutoff=cur;
+  const starts=objStarts(cur);
   MOIS.forEach((m,i)=>{
-    const d=S.objData[i];
-    const pret=i>=13?240:0;
-    const sortiesVal=i===cur?sortiesMoisCourant():(d.sorties||0);
-    const net=(d.revenu||0)+(d.autre_revenu||0)+(d.formation||0)-sortiesVal-(d.charges||0)-pret;
+    const treso=starts[i];
+    const net=objNet(i,cur);
     const fin=treso+net;
     const tableId=i<cutoff?'objArchiveTable':'objTable';
     const tbody=document.querySelector('#'+tableId+' tbody');
@@ -1426,7 +1462,6 @@ function updateObjCalculated(){
         if(finCell){finCell.style.cssText='font-weight:600;color:'+(fin>=treso?'var(--status-listed)':'var(--red)');finCell.textContent=fmt(fin)}
       }
     }
-    treso=fin;
   });
 }
 document.addEventListener('DOMContentLoaded',()=>{
@@ -1513,6 +1548,8 @@ function renderTasks(){
 }
 
 /* ============ STATS ============ */
+// Bénéfices réalisés hors Kōdo (affichés en grisé, non inclus dans les totaux)
+const EXTRA_BENEF={'2026-11':1100};
 function renderStats(){
   if(!el('statTotal'))return;
   // Sacs
@@ -1575,7 +1612,9 @@ function renderStats(){
     el('statMonths').innerHTML=months.slice().reverse().map(k=>{
       const d=new Date(k+'-01');
       const label=d.toLocaleDateString('fr-FR',{month:'long',year:'numeric'}).replace(/^./,c=>c.toUpperCase());
-      return `<div class="tres-row"><div class="tres-info"><div class="tres-desc">${label}</div><div class="tres-meta">${byMonth[k].count} vente${byMonth[k].count>1?'s':''}</div></div><div class="tres-amount pos" style="pointer-events:none">+${fmt2(byMonth[k].benef)}</div></div>`;
+      const ex=EXTRA_BENEF[k]||0;
+      const exHtml=ex?`<div style="font-size:12px;color:var(--text-subtle);text-align:right;margin-top:2px">+${fmt2(ex)} hors Kōdo</div>`:'';
+      return `<div class="tres-row"><div class="tres-info"><div class="tres-desc">${label}</div><div class="tres-meta">${byMonth[k].count} vente${byMonth[k].count>1?'s':''}</div></div><div style="pointer-events:none"><div class="tres-amount pos">+${fmt2(byMonth[k].benef)}</div>${exHtml}</div></div>`;
     }).join('');
   }
   renderStatChart(months,byMonth);
@@ -1587,7 +1626,8 @@ function renderStatChart(months,byMonth){
   ctx.clearRect(0,0,w,h);
   if(!months.length){ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--text-subtle');ctx.font='13px -apple-system,sans-serif';ctx.textAlign='center';ctx.fillText('Aucune donnée',w/2,h/2);return}
   const values=months.map(m=>byMonth[m].benef);
-  const max=Math.max(...values,100);
+  const extras=months.map(m=>EXTRA_BENEF[m]||0);
+  const max=Math.max(...values.map((v,i)=>v+extras[i]),100);
   const barW=Math.min(60,(w-60)/months.length-8);
   const gap=((w-60)-barW*months.length)/(months.length-1||1);
   const baseY=h-40;
@@ -1602,6 +1642,11 @@ function renderStatChart(months,byMonth){
     ctx.beginPath();
     ctx.moveTo(x,baseY);ctx.lineTo(x,baseY-bh+r);ctx.quadraticCurveTo(x,baseY-bh,x+r,baseY-bh);ctx.lineTo(x+barW-r,baseY-bh);ctx.quadraticCurveTo(x+barW,baseY-bh,x+barW,baseY-bh+r);ctx.lineTo(x+barW,baseY);ctx.closePath();
     ctx.fill();
+    if(extras[i]>0){
+      const eh=(extras[i]/max)*(baseY-20);
+      ctx.fillStyle='rgba(150,150,150,0.35)';
+      ctx.fillRect(x,baseY-bh-eh,barW,eh);
+    }
     // Label mois
     const d=new Date(m+'-01');
     const label=d.toLocaleDateString('fr-FR',{month:'short'}).replace('.','');
@@ -1610,7 +1655,9 @@ function renderStatChart(months,byMonth){
     ctx.fillText(label,x+barW/2,baseY+16);
     ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--text');
     ctx.font='bold 11px -apple-system,sans-serif';
-    ctx.fillText(Math.round(values[i])+'€',x+barW/2,baseY-bh-6);
+    const ehTop=extras[i]>0?(extras[i]/max)*(baseY-20):0;
+    ctx.fillText(Math.round(values[i])+'€',x+barW/2,baseY-bh-ehTop-6);
+    if(extras[i]>0){ctx.font='10px -apple-system,sans-serif';ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--text-subtle');ctx.fillText('+'+extras[i]+'€',x+barW/2,baseY-bh-ehTop/2+4)}
     ctx.font='11px -apple-system,sans-serif';
   });
 }
@@ -1827,6 +1874,19 @@ el('fluxUncheckAll').onclick=()=>{const cat=fluxCategories().find(c=>c.key===S.c
 /* ============ MESH + SORTIES PERSO ============ */
 function meshTotal(){return S.meshItems.reduce((a,x)=>a+parseFloat(x.amount||0),0)}
 function persoExpTotal(){return S.personalExpenses.reduce((a,x)=>a+parseFloat(x.amount||0),0)}
+function payableTotal(){return (S.stockPayables||[]).reduce((a,x)=>a+parseFloat(x.amount||0),0)}
+el('btnAddPayable').onclick=async()=>{
+  const d=el('payableDesc').value.trim(),a=parseFloat(el('payableAmount').value);
+  if(!d||!a){toast('Description et montant requis');return}
+  const row={type:'stock_payable',description:d,amount:a,is_paid:false,date:new Date().toISOString().slice(0,10)};
+  const {data,error}=await sb.from('transactions').insert([row]).select().single();
+  if(error){toast('Erreur: '+error.message);return}
+  S.stockPayables.unshift(data);el('payableDesc').value='';el('payableAmount').value='';renderTreso();toast('Stock à payer ajouté');
+};
+window.editPayable=async(id)=>{const p=S.stockPayables.find(x=>x.id===id);if(!p)return;const v=prompt('Nouveau montant (€)',p.amount);if(v===null)return;const n=parseFloat(v);if(isNaN(n))return;await sb.from('transactions').update({amount:n}).eq('id',id);p.amount=n;renderTreso()};
+async function removePayable(id){await sb.from('transactions').delete().eq('id',id);S.stockPayables=S.stockPayables.filter(x=>x.id!==id);renderTreso()}
+window.paidPayable=async(id)=>{const p=S.stockPayables.find(x=>x.id===id);if(!p)return;if(!confirm(`Marquer "${p.description}" comme payé ?\nPense à mettre à jour ton compte bancaire.`))return;await removePayable(id);toast('Payé · retiré')};
+window.delPayable=async(id)=>{if(!confirm('Supprimer ce stock à payer ?'))return;await removePayable(id)};
 function renderMeshModal(){
   const list=el('meshList');
   el('meshTotalModal').textContent=fmt(meshTotal());
