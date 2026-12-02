@@ -440,6 +440,20 @@ input,select,textarea{background:var(--solid);border-radius:12px;border-color:va
 @media (max-width:1700px){.live{display:none}}
 @media (min-width:1701px){.hdr{max-width:1560px}}
 @media (max-width:1360px){#btnCeoTop{font-size:0;gap:0;padding:8px}#btnCeoTop span{font-size:12px}.user-badge span{display:none}}
+@media (max-width:760px){
+  /* graphiques larges : défilement horizontal plutôt que miniaturisés */
+  .kcard{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  #tresoWf,#objTraj,#padGrid{min-width:760px}
+  .tlbody{overflow-x:auto}#dTl{min-width:820px}
+  /* fluidité : flou allégé sur mobile */
+  .glass,.tres-card,.tres-section,.obj-wrapper,.gen-panel,.cal-panel,.task-panel,.typo-card,.filters,.kcard{backdrop-filter:blur(14px) saturate(160%);-webkit-backdrop-filter:blur(14px) saturate(160%)}
+  .blobs i{filter:blur(50px)}
+  .bagc:hover{transform:none}
+  .kpi .v{font-size:28px}
+  .dcard{min-height:300px}
+  .bagrow{grid-template-columns:1.3fr .9fr .6fr .5fr;font-size:13px}
+}
+@media (prefers-reduced-motion:reduce){.ceo .ico b{animation:none}}
 @media (max-width:980px){
   .hero,.dhead,.row2,.cols2,.trk{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.cards3,.grid{grid-template-columns:1fr}
   .hero h1,.page-head h1{font-size:40px}.darksec h2{font-size:34px}.chips,.live{display:none}.hl{justify-content:start}
