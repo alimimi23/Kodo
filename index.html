@@ -372,6 +372,16 @@ input,select,textarea{background:var(--solid);border-radius:12px;border-color:va
 .ceo-msg.me{color:var(--text-muted)}
 .ceo-msg{display:block}.ceo-msg b{display:inline;font-weight:600;margin:0;padding:0}.ceo-acts{display:flex}
 .ceo-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.fab{display:none;position:fixed;right:18px;bottom:88px;z-index:60;width:56px;height:56px;border-radius:50%;border:0;background:var(--text);color:var(--bg);box-shadow:0 10px 30px rgba(0,0,0,.25);align-items:center;justify-content:center}
+@media (max-width:760px),(hover:none) and (pointer:coarse){.fab{display:flex}}
+.ph-thumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:12px 0}
+.ph-thumbs img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px}
+.desc-tabs{display:flex;gap:4px;margin:4px 0 12px}
+.desc-tabs button{flex:1;padding:9px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--text-muted);font:12px var(--mono)}
+.desc-tabs button.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+.desc-text{white-space:pre-wrap;font-size:14px;line-height:1.55;background:var(--surface-elev);border:1px solid var(--border);border-radius:14px;padding:14px;max-height:52vh;overflow:auto}
+.desc-meta{font-family:var(--mono);font-size:10.5px;color:var(--text-muted);margin-top:8px}
+.desc-badge{position:relative;z-index:2;font-family:var(--mono);font-size:10.5px;padding:4px 9px;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--text);cursor:pointer}
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:14px}
 .kpi{border-radius:20px;padding:18px 20px}
 .kpi .v{font-size:34px;letter-spacing:-.04em;font-weight:500;margin-top:10px;font-variant-numeric:tabular-nums;line-height:1.1}
@@ -992,6 +1002,27 @@ body{overflow-x:hidden}
   </div>
 </div>
 
+<button class="fab" id="fabPhotos" aria-label="Déposer des photos"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+<div class="overlay" id="modalPhotos">
+  <div class="modal" style="position:relative">
+    <button class="close-x" data-close="modalPhotos">✕</button>
+    <h2>Photos → annonce</h2>
+    <input type="file" id="phFiles" accept="image/*" multiple hidden/>
+    <button class="btn-ghost" id="phPick" style="width:100%;padding:14px">Choisir dans la galerie</button>
+    <div class="ph-thumbs" id="phThumbs"></div>
+    <div class="fg"><label>Sac du stock</label><select id="phBag"></select></div>
+    <div class="fg"><label>Note (optionnel)</label><input id="phNote" placeholder="ex : code date SP0045, petite odeur"/></div>
+    <button class="cta" id="phGo" style="width:100%;justify-content:center;padding:13px">Générer la description <span>→</span></button>
+    <div id="phOut"></div>
+  </div>
+</div>
+<div class="overlay" id="modalDesc">
+  <div class="modal" style="position:relative">
+    <button class="close-x" data-close="modalDesc">✕</button>
+    <h2 id="descTitle">Annonce</h2>
+    <div id="descBody"></div>
+  </div>
+</div>
 <div class="overlay" id="modalConfirm">
   <div class="modal" style="position:relative;max-width:380px">
     <h2 id="confirmTitle">Confirmer</h2>
@@ -2577,12 +2608,12 @@ function bagCardHtml(b){
   const price=b.status==='sold'?b.sold_price:(b.listed_price||b.target_price);const m=price&&b.buy_price?price-b.buy_price:null;
   const num=String(S.bags.indexOf(b)+1).padStart(3,'0');
   const boxes=b.status==='sold'?[[Math.round(b.sold_price||0),'vendu €'],[b.sold_at?frDate(b.sold_at):'—','le'],[b.payment_received?'oui':'non','payé']]:[[daysSince(b.listed_at||b.created_at),'jours'],[b.buy_price&&price?Math.round((price-b.buy_price)/b.buy_price*100)+'%':'—','marge'],[esc(b.condition||'—'),'état']];
-  return `<div class="bagc glass ${b.status==='sold'?'sold':''}" onclick="openActions('${b.id}')"><div class="bt"><span class="st ${k[0]}">${k[1]}</span><span>N° ${num}</span></div><div class="bn">${esc(b.model)}</div><div class="bv">${esc([b.brand,b.variant].filter(Boolean).join(' · '))}</div><div class="bs">${boxes.map(([v,l])=>`<span><b>${v}</b>${l}</span>`).join('')}</div><div class="bf"><span>${b.buy_price?Math.round(b.buy_price)+' → ':''}<b>${price?Math.round(price)+' €':'—'}</b></span><span class="gr">${m!==null?(m>=0?'+':'')+Math.round(m):''}</span></div></div>`;
+  return `<div class="bagc glass ${b.status==='sold'?'sold':''}" onclick="openActions('${b.id}')"><div class="bt"><span class="st ${k[0]}">${k[1]}</span>${b.listing_desc?`<button class="desc-badge" onclick="event.stopPropagation();showDesc('${b.id}')">Desc ✓</button>`:`<span>N° ${num}</span>`}</div><div class="bn">${esc(b.model)}</div><div class="bv">${esc([b.brand,b.variant].filter(Boolean).join(' · '))}</div><div class="bs">${boxes.map(([v,l])=>`<span><b>${v}</b>${l}</span>`).join('')}</div><div class="bf"><span>${b.buy_price?Math.round(b.buy_price)+' → ':''}<b>${price?Math.round(price)+' €':'—'}</b></span><span class="gr">${m!==null?(m>=0?'+':'')+Math.round(m):''}</span></div></div>`;
 }
 
 /* CEO (branché à /api/ceo à l'étape suivante) */
 S.ceoImages=[];
-async function shrinkImage(file){const img=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=URL.createObjectURL(file)});const m=1280,r=Math.min(1,m/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*r);c.height=Math.round(img.height*r);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return {media_type:'image/jpeg',data:c.toDataURL('image/jpeg',0.82).split(',')[1]}}
+async function shrinkImage(file,maxPx){const img=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=URL.createObjectURL(file)});const m=maxPx||1280,r=Math.min(1,m/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*r);c.height=Math.round(img.height*r);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return {media_type:'image/jpeg',data:c.toDataURL('image/jpeg',0.82).split(',')[1]}}
 function ceoAppend(role,html){el('ceoOut').hidden=false;const d=document.createElement('div');d.className='ceo-msg '+role;d.innerHTML=html;el('ceoLog').appendChild(d);d.scrollIntoView({block:'nearest',behavior:'smooth'});return d}
 function mdLite(t){return esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>')}
 window.ceoSend=async(text)=>{
@@ -2598,6 +2629,32 @@ window.ceoSend=async(text)=>{
     if(out.actions&&out.actions.some(a=>a.ok)){await loadAllData();await loadShipments();renderAll()}
   }catch(e){wait.innerHTML=`<span class="rd">${esc(e.message)}</span>`}
 };
+/* ===== Photos → annonce ===== */
+S.phImages=[];
+function splitDesc(t){t=t||'';const i=t.search(/\*\*\s*Version Vestiaire/i);const clean=x=>x.replace(/\*\*(.+?)\*\*/g,'$1').trim();const v=clean(i<0?t:t.slice(0,i)),ve=i<0?'':clean(t.slice(i).replace(/\*\*\s*Version Vestiaire\s*\*\*\s*/i,''));
+  const body=(v.split(/Description Vinted\s*\n/i)[1]||v).split(/\n\s*Prix\s*:/i)[0].trim();const title=(v.match(/Titre Vinted\s*\n(.+)/i)||[])[1]||'';
+  return {vinted:v,vestiaire:ve,copy:{vinted:(title?title+'\n\n':'')+body,vestiaire:ve.split(/\n\s*Prix Vestiaire/i)[0].trim()}}}
+function descHtml(text,meta){const d=splitDesc(text);const id='d'+Math.random().toString(36).slice(2,7);
+  setTimeout(()=>{const root=document.getElementById(id);if(!root)return;const show=k=>{root.querySelectorAll('.desc-tabs button[data-k]').forEach(b=>b.classList.toggle('on',b.dataset.k===k));root.querySelector('.desc-text').textContent=d[k]||'(pas de version Vestiaire)';root.dataset.k=k};
+    root.querySelectorAll('.desc-tabs button[data-k]').forEach(b=>b.onclick=()=>show(b.dataset.k));
+    root.querySelector('.copy').onclick=async()=>{try{await navigator.clipboard.writeText(d.copy[root.dataset.k]||d[root.dataset.k]||'');toast('Copié')}catch(_){toast('Copie impossible, sélectionne le texte')}};show('vinted')},0);
+  return `<div id="${id}"><div class="desc-tabs"><button data-k="vinted">Vinted</button><button data-k="vestiaire">Vestiaire</button><button class="copy" style="flex:.6">Copier le texte</button></div><div class="desc-text"></div>${meta?`<div class="desc-meta">${meta}</div>`:''}</div>`}
+window.showDesc=id=>{const b=S.bags.find(x=>x.id===id);if(!b||!b.listing_desc)return;el('descTitle').textContent=b.model+(b.variant?' · '+b.variant:'');el('descBody').innerHTML=descHtml(b.listing_desc,b.listing_desc_at?'générée le '+new Date(b.listing_desc_at).toLocaleDateString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'');openModal('modalDesc')};
+function openPhotos(){S.phImages=[];el('phThumbs').innerHTML='';el('phOut').innerHTML='';el('phNote').value='';
+  const order={stock:0,listed:1,sold:2};const bags=[...S.bags].sort((a,b)=>(order[a.status]-order[b.status])||((a.listing_desc?1:0)-(b.listing_desc?1:0)));
+  el('phBag').innerHTML='<option value="">— choisir le sac —</option>'+bags.map(b=>`<option value="${b.id}">${esc(b.model)}${b.variant?' · '+esc(b.variant):''}${b.status==='sold'?' (vendu)':b.listing_desc?' · desc ✓':''}</option>`).join('');
+  openModal('modalPhotos')}
+async function phGenerate(){
+  const bagId=el('phBag').value;if(!S.phImages.length){toast('Ajoute des photos');return}if(!bagId){toast('Choisis le sac');return}
+  const btn=el('phGo');btn.disabled=true;btn.innerHTML='Rédaction… <span>●</span>';el('phOut').innerHTML='';
+  try{const {data:{session}}=await sb.auth.getSession();
+    const r=await fetch('/api/ceo',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(session?session.access_token:'')},body:JSON.stringify({mode:'listing',bag_id:bagId,message:el('phNote').value.trim(),images:S.phImages})});
+    const out=await r.json().catch(()=>({error:'Réponse illisible ('+r.status+')'}));
+    if(!r.ok||out.error){el('phOut').innerHTML=`<p class="rd" style="margin-top:12px">${esc(out.error||'Erreur')}</p>`;return}
+    const esc2=(out.actions||[]).some(a=>a.tool==='escalate_to_claude'&&a.ok);
+    el('phOut').innerHTML=`<div style="margin-top:14px">${esc2?'<p class="desc-meta" style="color:var(--red);margin-bottom:8px">Un point est à vérifier : envoyé à Claude (dis « traite les jobs Kōdo » dans Cowork).</p>':''}${descHtml(out.reply,'enregistrée sur la fiche du sac')}</div>`;
+    const b=S.bags.find(x=>x.id===bagId);if(b){b.listing_desc=out.reply;b.listing_desc_at=new Date().toISOString()}renderStock();
+  }catch(e){el('phOut').innerHTML=`<p class="rd">${esc(e.message)}</p>`}finally{btn.disabled=false;btn.innerHTML='Générer la description <span>→</span>'}}
 function initGlass(){
   const go=v=>{document.querySelectorAll('nav [data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===v));document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));const t=el('view-'+v);if(t)t.classList.add('active');el('moreMenu').classList.remove('open');window.scrollTo({top:0});if(v==='stats')try{renderStats()}catch(_){}if(v==='treso')try{renderTrendChart()}catch(_){}};
   window.kGo=go;
@@ -2610,6 +2667,11 @@ function initGlass(){
   el('btnCeoTop').onclick=()=>{go('dash');el('ceoInput').focus()};
   el('btnSrcAgent').onclick=()=>window.ceoSend('Lance l’agent sourcing pour la prochaine vente Aucnet');
   el('btnAddShip').onclick=shipCreate;
+  el('fabPhotos').onclick=openPhotos;
+  el('phPick').onclick=()=>el('phFiles').click();
+  el('phFiles').onchange=async e=>{const files=[...e.target.files].slice(0,8);e.target.value='';if(!files.length)return;el('phPick').textContent='Préparation…';
+    const imgs=await Promise.all(files.map(f=>shrinkImage(f,1024)));S.phImages=imgs;el('phThumbs').innerHTML=imgs.map(i=>`<img src="data:image/jpeg;base64,${i.data}"/>`).join('');el('phPick').textContent=`${imgs.length} photo${imgs.length>1?'s':''} · changer`};
+  el('phGo').onclick=phGenerate;
   el('ceoPhotoBtn').onclick=()=>el('ceoPhotos').click();
   el('ceoPhotos').onchange=async e=>{const files=[...e.target.files].slice(0,8);e.target.value='';if(!files.length)return;S.ceoImages=await Promise.all(files.map(shrinkImage));el('ceoPhotoBtn').textContent=`${files.length} photo${files.length>1?'s':''} ✓`;if(!el('ceoInput').value)el('ceoInput').value='desc';el('ceoInput').focus()};
   el('ceoClose').onclick=()=>{el('ceoOut').hidden=true;el('ceoLog').innerHTML=''};
