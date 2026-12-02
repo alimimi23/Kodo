@@ -95,6 +95,7 @@ const TOOLS = [
   { name: 'add_shipment', description: 'Crée un suivi de colis (commande Japon).', input_schema: { type: 'object', properties: { name: { type: 'string' }, bags: { type: 'array', items: { type: 'string' } }, tracking: { type: 'string' } }, required: ['name'] } },
   { name: 'update_shipment', description: "Met à jour un colis : numéro de suivi, et/ou valide toutes les étapes jusqu'à step_index inclus (0 = gagné, 1 = payé/chez Sandy, 2 = pris en charge DHL, 3 = transit/hub, 4 = dédouanement, 5 = livré).", input_schema: { type: 'object', properties: { shipment_id: { type: 'string' }, tracking: { type: 'string' }, step_index: { type: 'integer', minimum: 0, maximum: 5 }, place: { type: 'string' }, date: { type: 'string' } }, required: ['shipment_id'] } },
   { name: 'save_note', description: "Crée ou remplace une note de la base de connaissances (plan du mois, prix de revente, max d'enchère, décisions…). Réécris la note complète, pas juste le changement.", input_schema: { type: 'object', properties: { title: { type: 'string' }, content: { type: 'string' } }, required: ['title', 'content'] } },
+  { name: 'escalate_to_claude', description: "À utiliser dès qu'une info de l'annonce n'est pas sûre (modèle, taille, variante/toile, dimensions, code date, authenticité, défaut ambigu, photos qui ne correspondent pas au sac choisi). Envoie la vérification à Claude (Cowork), qui cherchera sur internet.", input_schema: { type: 'object', properties: { bag_id: { type: 'string' }, question: { type: 'string', description: 'Ce qui doit être vérifié, précisément.' } }, required: ['question'] } },
   { name: 'add_rule', description: "Mémorise une règle permanente donnée par Ali.", input_schema: { type: 'object', properties: { rule: { type: 'string' } }, required: ['rule'] } },
   { name: 'queue_agent_job', description: "Met une tâche en file pour un agent qui tourne dans Cowork (navigateur d'Ali) : 'sourcing' (analyse Aucnet, favoris), 'tracking' (lire le suivi DHL), 'research' (étude de prix Vestiaire).", input_schema: { type: 'object', properties: { kind: { type: 'string', enum: ['sourcing', 'tracking', 'research'] }, payload: { type: 'object' } }, required: ['kind'] } }
 ];
@@ -171,6 +172,10 @@ async function runTool(q, uid, name, a) {
       await q('/rest/v1/ceo_notes?on_conflict=user_id,title', { method: 'POST', body: { user_id: uid, title: a.title, content: a.content, updated_at: new Date().toISOString() }, prefer: 'resolution=merge-duplicates,return=representation' });
       return { ok: true, summary: `Note « ${a.title} » enregistrée` };
     }
+    case 'escalate_to_claude': {
+      const [r] = await q('/rest/v1/agent_jobs', { method: 'POST', body: { kind: 'verify_listing', payload: { bag_id: a.bag_id || null, question: a.question } } });
+      return { ok: true, summary: 'Vérification envoyée à Claude', id: r && r.id };
+    }
     case 'add_rule': {
       await q('/rest/v1/ceo_rules', { method: 'POST', body: { rule: a.rule } });
       return { ok: true, summary: `Règle ajoutée` };
@@ -182,6 +187,36 @@ async function runTool(q, uid, name, a) {
     default: return { ok: false, summary: `Outil inconnu : ${name}` };
   }
 }
+
+const LISTING_GUIDE = `MODE ANNONCE : Ali envoie les photos d'un sac de son stock et tu écris l'annonce.
+
+Exactitude d'abord :
+- Le sac est celui indiqué (fiche Kōdo fournie). Vérifie que les photos correspondent bien à ce modèle, cette taille et cette toile. Si ce n'est pas le cas, ne rédige pas : utilise escalate_to_claude et explique en une ligne.
+- Dimensions : utilise en priorité celles de la fiche Kōdo. Sinon, uniquement ce tableau (L × H × P, cm) : Speedy 25 : 25×19×15 · Speedy 30 : 30×21×17 · Speedy 35 : 35×23×18 · Neverfull PM : 29×21×12 · Neverfull MM : 32×29×17 · Neverfull GM : 39×32×19 · Keepall 45 / Bandoulière 45 : 45×27×20 · Keepall 50 : 50×29×22 · Keepall 55 : 55×31×24 · Keepall 60 : 60×33×26 · Papillon 26 : 26×15×15 · Papillon 30 : 30×15×15 · Alma PM : 32×25×16. Si le modèle n'y est pas et que Kōdo n'a pas de dimensions : n'invente pas, écris « Dimensions : [à vérifier] » et utilise escalate_to_claude.
+- Code date / n° de série : seulement s'il est dans la fiche, dans la note d'Ali ou lisible sur une photo. Sinon, ne l'écris pas.
+- Défauts : uniquement ce qui se voit vraiment sur les photos (craquelures, coins, passepoil, taches, intérieur, quincaillerie, odeur seulement si Ali la mentionne). N'en invente pas et n'en cache pas.
+- Dès qu'un point est incertain : escalate_to_claude, puis livre quand même l'annonce avec [à vérifier] à l'endroit concerné.
+
+Format exact de la réponse (sobre, quasi aucun emoji, pas de longs paragraphes) :
+**Titre Vinted**
+Louis Vuitton <Modèle> <Toile/Coloris>
+
+**Description Vinted**
+Louis Vuitton <Modèle> en toile <toile>.
+Le sac est authentique, la vérification Vinted est disponible !
+<1-2 phrases d'état : état général, anses/cuir, zip, intérieur, tenue de forme.>
+Défauts : <liste courte, séparée par des virgules>. Tout est visible en photo.
+Dimensions : <L × H × P> cm environ.
+<Code : … — seulement si connu>
+Envoi soigné sous 24 h.
+#louisvuitton #<modele> #<toile> #vintage #lv
+
+**Prix** : <affiché> € affiché · ~<visé> € visé · minimum ~<min> €
+(visé = prix cible Kōdo ; affiché ≈ visé × 1,12 arrondi pour finir par 9 ; minimum ≈ visé − 6 % ; ajoute la marge par rapport au coût d'achat Kōdo)
+
+**Version Vestiaire**
+<3-4 lignes : modèle, état, défauts, dimensions, code si connu.>
+Prix Vestiaire : ~<visé × 1,25> € (Ali touche ~80 %).`;
 
 function systemPrompt(ctx, rules) {
   return `Tu es le CEO de Kōdo, le cerveau de l'équipe d'Ali : revente de sacs Louis Vuitton vintage achetés au Japon (Aucnet via Sandy) et revendus sur Vinted / Vestiaire, plus des cadenas LV, des objets perso « Mesh » et une petite boutique e-com.
@@ -229,11 +264,21 @@ module.exports = async (req, res) => {
     const user = await ur.json();
     const q = sb(token);
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
-    const message = String(body.message || '').slice(0, 6000);
+    const mode = body.mode === 'listing' ? 'listing' : 'chat';
+    const bagId = body.bag_id ? String(body.bag_id) : null;
+    let message = String(body.message || '').slice(0, 6000);
     const images = Array.isArray(body.images) ? body.images.slice(0, 8) : [];
     if (!message && !images.length) { res.status(400).json({ error: 'Message vide' }); return; }
 
     const ctx = await loadContext(q, user.id);
+    let listingBag = null;
+    if (mode === 'listing') {
+      listingBag = (ctx.sacs || []).find(b => b.id === bagId) || null;
+      if (!listingBag) { res.status(400).json({ error: 'Sac introuvable dans le stock' }); return; }
+      const fiche = await safe(q(`/rest/v1/bags?id=eq.${encodeURIComponent(bagId)}&select=*`), []);
+      listingBag = fiche[0] || listingBag;
+      message = `Écris l'annonce de ce sac à partir des ${images.length} photo(s).\nFiche Kōdo : ${JSON.stringify(listingBag)}${message ? `\nNote d'Ali : ${message}` : ''}`;
+    }
     let rules = ctx._rules;
     if (rules && !rules.length) { await safe(q('/rest/v1/ceo_rules', { method: 'POST', body: DEFAULT_RULES.map(rule => ({ rule })) }), null); rules = DEFAULT_RULES.map(rule => ({ rule })); }
     const ruleTexts = (rules || DEFAULT_RULES.map(rule => ({ rule }))).map(r => r.rule);
@@ -248,11 +293,11 @@ module.exports = async (req, res) => {
     if (history.length && history[history.length - 1].role === 'user') history.pop();
 
     const userContent = [...images.map(im => ({ type: 'image', source: { type: 'base64', media_type: im.media_type || 'image/jpeg', data: im.data } })), { type: 'text', text: message || 'Fais la description de ce sac.' }];
-    const messages = [...history, { role: 'user', content: userContent }];
+    const messages = [...(mode === 'listing' ? [] : history), { role: 'user', content: userContent }];
     const actions = [];
     let reply = '';
     for (let round = 0; round < MAX_ROUNDS; round++) {
-      const out = await callClaude({ model: MODEL, max_tokens: 4000, system: systemPrompt(ctx, ruleTexts), tools: TOOLS, messages });
+      const out = await callClaude({ model: MODEL, max_tokens: 4000, system: systemPrompt(ctx, ruleTexts) + (mode === 'listing' ? '\n\n' + LISTING_GUIDE : ''), tools: TOOLS, messages });
       messages.push({ role: 'assistant', content: out.content });
       const uses = out.content.filter(c => c.type === 'tool_use');
       reply = out.content.filter(c => c.type === 'text').map(c => c.text).join('\n').trim() || reply;
@@ -265,7 +310,8 @@ module.exports = async (req, res) => {
       }
       messages.push({ role: 'user', content: results });
     }
-    const userLog = (images.length ? `[${images.length} photo${images.length > 1 ? 's' : ''}] ` : '') + message;
+    if (mode === 'listing' && reply) await safe(q(`/rest/v1/bags?id=eq.${encodeURIComponent(bagId)}`, { method: 'PATCH', body: { listing_desc: reply, listing_desc_at: new Date().toISOString() } }), null);
+    const userLog = (mode === 'listing' ? `[annonce ${listingBag.model}] ` : '') + (images.length ? `[${images.length} photo${images.length > 1 ? 's' : ''}] ` : '') + message;
     await safe(q('/rest/v1/ceo_journal', { method: 'POST', body: [{ role: 'user', content: userLog || '(photos)', actions: [] }, { role: 'ceo', content: reply || '(actions effectuées)', actions }] }), null);
     res.status(200).json({ reply, actions });
   } catch (e) {
