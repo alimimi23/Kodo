@@ -46,7 +46,7 @@ const safe = async (p, fallback) => { try { return await p; } catch { return fal
 
 async function loadContext(q, uid) {
   const since = new Date(Date.now() - 35 * 86400000).toISOString().slice(0, 10);
-  const [bags, tx, bal, lots, sales, tasks, objs, ships, rules, journal] = await Promise.all([
+  const [bags, tx, bal, lots, sales, tasks, objs, ships, rules, journal, notes] = await Promise.all([
     safe(q('/rest/v1/bags?select=id,brand,model,variant,condition,status,buy_price,target_price,listed_price,listed_platform,listed_at,sold_price,sold_at,payment_received,supplier,serial_number,created_at&order=created_at.desc&limit=200'), []),
     safe(q('/rest/v1/transactions?select=id,type,description,amount,date,is_paid,installments,category&order=created_at.desc&limit=200'), []),
     safe(q(`/rest/v1/account_balance?select=balance&user_id=eq.${uid}`), []),
@@ -56,7 +56,8 @@ async function loadContext(q, uid) {
     safe(q('/rest/v1/objectives?select=month_index,sorties,revenu,autre_revenu,formation,charges,starting_balance&scenario=eq.main&order=month_index'), []),
     safe(q('/rest/v1/shipments?select=id,name,tracking,bags,steps&order=created_at.desc&limit=10'), []),
     safe(q('/rest/v1/ceo_rules?select=id,rule&order=created_at'), null),
-    safe(q('/rest/v1/ceo_journal?select=role,content,created_at&order=created_at.desc&limit=16'), [])
+    safe(q('/rest/v1/ceo_journal?select=role,content,created_at&order=created_at.desc&limit=16'), []),
+    safe(q('/rest/v1/ceo_notes?select=title,content,updated_at&order=title'), [])
   ]);
   const padByDay = {};
   sales.forEach(s => { const d = (s.sale_date || '').slice(0, 10); padByDay[d] = (padByDay[d] || 0) + 1; });
@@ -77,7 +78,8 @@ async function loadContext(q, uid) {
     objectifs_mensuels_mai2026_index0: objs,
     colis: ships,
     _rules: rules,
-    _journal: journal.reverse()
+    _journal: journal.reverse(),
+    _notes: notes || []
   };
 }
 
@@ -92,6 +94,7 @@ const TOOLS = [
   { name: 'record_padlock_sales', description: 'Enregistre des ventes de cadenas et décrémente le lot.', input_schema: { type: 'object', properties: { lot_id: { type: 'string' }, count: { type: 'integer', minimum: 1, maximum: 50 }, unit_price: { type: 'number' }, date: { type: 'string' } }, required: ['lot_id', 'count', 'unit_price'] } },
   { name: 'add_shipment', description: 'Crée un suivi de colis (commande Japon).', input_schema: { type: 'object', properties: { name: { type: 'string' }, bags: { type: 'array', items: { type: 'string' } }, tracking: { type: 'string' } }, required: ['name'] } },
   { name: 'update_shipment', description: "Met à jour un colis : numéro de suivi, et/ou valide toutes les étapes jusqu'à step_index inclus (0 = gagné, 1 = payé/chez Sandy, 2 = pris en charge DHL, 3 = transit/hub, 4 = dédouanement, 5 = livré).", input_schema: { type: 'object', properties: { shipment_id: { type: 'string' }, tracking: { type: 'string' }, step_index: { type: 'integer', minimum: 0, maximum: 5 }, place: { type: 'string' }, date: { type: 'string' } }, required: ['shipment_id'] } },
+  { name: 'save_note', description: "Crée ou remplace une note de la base de connaissances (plan du mois, prix de revente, max d'enchère, décisions…). Réécris la note complète, pas juste le changement.", input_schema: { type: 'object', properties: { title: { type: 'string' }, content: { type: 'string' } }, required: ['title', 'content'] } },
   { name: 'add_rule', description: "Mémorise une règle permanente donnée par Ali.", input_schema: { type: 'object', properties: { rule: { type: 'string' } }, required: ['rule'] } },
   { name: 'queue_agent_job', description: "Met une tâche en file pour un agent qui tourne dans Cowork (navigateur d'Ali) : 'sourcing' (analyse Aucnet, favoris), 'tracking' (lire le suivi DHL), 'research' (étude de prix Vestiaire).", input_schema: { type: 'object', properties: { kind: { type: 'string', enum: ['sourcing', 'tracking', 'research'] }, payload: { type: 'object' } }, required: ['kind'] } }
 ];
@@ -164,6 +167,10 @@ async function runTool(q, uid, name, a) {
       await q(`/rest/v1/shipments?id=eq.${enc(a.shipment_id)}`, { method: 'PATCH', body: upd });
       return { ok: true, summary: `Colis « ${s.name} » mis à jour` };
     }
+    case 'save_note': {
+      await q('/rest/v1/ceo_notes?on_conflict=user_id,title', { method: 'POST', body: { user_id: uid, title: a.title, content: a.content, updated_at: new Date().toISOString() }, prefer: 'resolution=merge-duplicates,return=representation' });
+      return { ok: true, summary: `Note « ${a.title} » enregistrée` };
+    }
     case 'add_rule': {
       await q('/rest/v1/ceo_rules', { method: 'POST', body: { rule: a.rule } });
       return { ok: true, summary: `Règle ajoutée` };
@@ -188,11 +195,16 @@ Comment travailler :
 - Ce qui demande le navigateur d'Ali (Aucnet, suivi DHL, recherches Vestiaire) : mets-le en file avec queue_agent_job et dis-le.
 - Tu ne supprimes jamais de sac ni de tâche. Tu ne parles jamais d'enchère placée.
 
+Base de connaissances (notes tenues à jour par Ali et Claude ; les données Kōdo en direct priment si elles diffèrent) :
+${(ctx._notes || []).map(n => `### ${n.title} (maj ${String(n.updated_at || '').slice(0, 10)})\n${n.content}`).join('\n\n') || '(vide)'}
+
+Quand Ali prend une décision durable (nouveau max, nouveau plan, prix de revente constaté), mets à jour la note concernée avec save_note.
+
 Règles d'Ali (toujours prioritaires) :
 ${rules.map(r => '- ' + r).join('\n')}
 
 Données Kōdo (JSON, montants en €) :
-${JSON.stringify({ ...ctx, _rules: undefined, _journal: undefined })}`;
+${JSON.stringify({ ...ctx, _rules: undefined, _journal: undefined, _notes: undefined })}`;
 }
 
 async function callClaude(body) {
