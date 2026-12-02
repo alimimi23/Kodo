@@ -1877,7 +1877,8 @@ function renderStats(){
   const padMargins=S.padlockSales.filter(s=>{const l=S.padlockLots.find(x=>x.id===s.lot_id);return l&&l.initial_qty}).map(s=>{const l=S.padlockLots.find(x=>x.id===s.lot_id);const uc=l.buy_price_total/l.initial_qty;return uc?((s.sale_price-uc)/uc*100):0});
   const padAvgMargin=padMargins.length?Math.round(padMargins.reduce((a,x)=>a+x,0)/padMargins.length):0;
   // Totaux
-  const encaisse=bagsSoldBenef+padSoldBenef;
+  const extraTotal=Object.values(EXTRA_BENEF).reduce((a,x)=>a+x,0);
+  const encaisse=bagsSoldBenef+padSoldBenef+extraTotal;
   const potentiel=bagsPotBenef+padPotBenef;
   const total=encaisse+potentiel;
   const soldCount=bagsSold.length+padSoldCount;
@@ -1905,7 +1906,11 @@ function renderStats(){
   S.padlockSales.forEach(s=>{if(!s.sale_date)return;const k=s.sale_date.slice(0,7);const lot=S.padlockLots.find(l=>l.id===s.lot_id);const uc=lot&&lot.initial_qty?lot.buy_price_total/lot.initial_qty:0;const benef=(s.sale_price||0)-uc;if(!byMonth[k])byMonth[k]={benef:0,count:0};byMonth[k].benef+=benef;byMonth[k].count++});
   const months=Object.keys(byMonth).sort();
   // Moyenne
-  const avg=months.length?encaisse/months.length:0;
+  const actMonths=new Set([...months,...Object.keys(EXTRA_BENEF)]);
+  const cur=new Date().toISOString().slice(0,7);
+  const done=[...actMonths].filter(k=>k!==cur);
+  const mTot=k=>(byMonth[k]?byMonth[k].benef:0)+(EXTRA_BENEF[k]||0);
+  const avg=done.length?done.reduce((a,k)=>a+mTot(k),0)/done.length:(actMonths.size?encaisse/actMonths.size:0);
   el('statAvgMonth').textContent='Moy. '+fmt(avg)+'/mois';
   // Liste mois
   if(!months.length){el('statMonths').innerHTML='<div class="empty" style="padding:20px">Aucune vente encore. Marque des sacs ou cadenas comme vendus.</div>'}
@@ -1914,52 +1919,46 @@ function renderStats(){
       const d=new Date(k+'-01');
       const label=d.toLocaleDateString('fr-FR',{month:'long',year:'numeric'}).replace(/^./,c=>c.toUpperCase());
       const ex=EXTRA_BENEF[k]||0;
-      const exHtml=ex?`<div style="font-size:12px;color:var(--text-subtle);text-align:right;margin-top:2px">+${fmt2(ex)} hors Kōdo</div>`:'';
-      return `<div class="tres-row"><div class="tres-info"><div class="tres-desc">${label}</div><div class="tres-meta">${byMonth[k].count} vente${byMonth[k].count>1?'s':''}</div></div><div style="pointer-events:none"><div class="tres-amount pos">+${fmt2(byMonth[k].benef)}</div>${exHtml}</div></div>`;
+      const exHtml=ex?`<div style="font-size:12px;color:var(--text-subtle);text-align:right;margin-top:2px">dont ${fmt2(ex)} hors Kōdo</div>`:'';
+      return `<div class="tres-row"><div class="tres-info"><div class="tres-desc">${label}</div><div class="tres-meta">${byMonth[k].count} vente${byMonth[k].count>1?'s':''}</div></div><div style="pointer-events:none"><div class="tres-amount pos">+${fmt2(byMonth[k].benef+ex)}</div>${exHtml}</div></div>`;
     }).join('');
   }
   renderStatChart(months,byMonth);
 }
-function renderStatChart(months,byMonth){
+function renderStatChart(months0,byMonth){
   const c=el('statChart');if(!c)return;
   const ctx=c.getContext('2d');const w=c.offsetWidth,h=220;
   c.width=w*devicePixelRatio;c.height=h*devicePixelRatio;ctx.scale(devicePixelRatio,devicePixelRatio);
   ctx.clearRect(0,0,w,h);
-  if(!months.length){ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--text-subtle');ctx.font='13px -apple-system,sans-serif';ctx.textAlign='center';ctx.fillText('Aucune donnée',w/2,h/2);return}
-  const values=months.map(m=>byMonth[m].benef);
+  const cs=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const ink=cs('--text'),muted=cs('--text-muted'),sub=cs('--text-subtle'),blue=cs('--blue');
+  const curKey=new Date().toISOString().slice(0,7);
+  // 6 derniers mois consécutifs jusqu'au mois en cours (mois vides inclus)
+  // du premier mois avec des données jusqu'au mois en cours (12 max)
+  const first=[...months0,...Object.keys(EXTRA_BENEF)].sort()[0]||curKey;
+  const months=[];{const d=new Date(first+'-01T12:00:00');while(d.toISOString().slice(0,7)<=curKey&&months.length<24){months.push(d.toISOString().slice(0,7));d.setMonth(d.getMonth()+1)}}
+  while(months.length>12)months.shift();
+  const values=months.map(m=>byMonth[m]?byMonth[m].benef:0);
   const extras=months.map(m=>EXTRA_BENEF[m]||0);
   const max=Math.max(...values.map((v,i)=>v+extras[i]),100);
-  const barW=Math.min(60,(w-60)/months.length-8);
-  const gap=((w-60)-barW*months.length)/(months.length-1||1);
-  const baseY=h-40;
-  ctx.font='11px -apple-system,sans-serif';ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--text-subtle');
+  const slot=Math.min(150,(w-40)/months.length),barW=Math.min(72,slot*0.55);
+  const baseY=h-34,H=baseY-34;
+  ctx.textAlign='center';
   months.forEach((m,i)=>{
-    const x=30+i*(barW+gap);
-    const bh=(values[i]/max)*(baseY-20);
-    const g=ctx.createLinearGradient(0,baseY-bh,0,baseY);
-    const _ink=getComputedStyle(document.documentElement).getPropertyValue('--text').trim();g.addColorStop(0,_ink);g.addColorStop(1,_ink);ctx.globalAlpha=i===months.length-1?.35:.85;
-    ctx.fillStyle=g;
-    const r=6;
-    ctx.beginPath();
-    ctx.moveTo(x,baseY);ctx.lineTo(x,baseY-bh+r);ctx.quadraticCurveTo(x,baseY-bh,x+r,baseY-bh);ctx.lineTo(x+barW-r,baseY-bh);ctx.quadraticCurveTo(x+barW,baseY-bh,x+barW,baseY-bh+r);ctx.lineTo(x+barW,baseY);ctx.closePath();
-    ctx.fill();ctx.globalAlpha=1;
-    if(extras[i]>0){
-      const eh=(extras[i]/max)*(baseY-20);
-      ctx.fillStyle='rgba(150,150,150,0.35)';
-      ctx.fillRect(x,baseY-bh-eh,barW,eh);
-    }
-    // Label mois
-    const d=new Date(m+'-01');
-    const label=d.toLocaleDateString('fr-FR',{month:'short'}).replace('.','');
-    ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--text-muted');
-    ctx.textAlign='center';
-    ctx.fillText(label,x+barW/2,baseY+16);
-    ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--text');
-    ctx.font='bold 11px -apple-system,sans-serif';
-    const ehTop=extras[i]>0?(extras[i]/max)*(baseY-20):0;
-    ctx.fillText(Math.round(values[i])+'€',x+barW/2,baseY-bh-ehTop-6);
-    if(extras[i]>0){ctx.font='10px -apple-system,sans-serif';ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--text-subtle');ctx.fillText('+'+extras[i]+'€',x+barW/2,baseY-bh-ehTop/2+4)}
-    ctx.font='11px -apple-system,sans-serif';
+    const x=20+i*slot+(slot-barW)/2,cx=x+barW/2;
+    const bh=Math.max(values[i]>0?3:0,(values[i]/max)*H),eh=(extras[i]/max)*H;
+    const r=Math.min(8,barW/3);
+    const rr=(y,hh,top)=>{ctx.beginPath();if(top){ctx.moveTo(x,y+hh);ctx.lineTo(x,y+r);ctx.quadraticCurveTo(x,y,x+r,y);ctx.lineTo(x+barW-r,y);ctx.quadraticCurveTo(x+barW,y,x+barW,y+r);ctx.lineTo(x+barW,y+hh)}else{ctx.rect(x,y,barW,hh)}ctx.closePath();ctx.fill()};
+    ctx.fillStyle=ink;ctx.globalAlpha=m===curKey?.35:.85;
+    if(bh)rr(baseY-bh,bh,!eh);
+    ctx.globalAlpha=1;
+    if(eh){ctx.fillStyle=sub;ctx.globalAlpha=.55;rr(baseY-bh-eh,eh-2,true);ctx.globalAlpha=1;
+      ctx.fillStyle=ink;ctx.font='10px ui-monospace,SF Mono,Menlo,monospace';ctx.fillText('+'+Math.round(extras[i]).toLocaleString('fr-FR'),cx,baseY-bh-eh/2+4)}
+    const tot=values[i]+extras[i];
+    ctx.fillStyle=ink;ctx.font='600 11px ui-monospace,SF Mono,Menlo,monospace';
+    if(tot)ctx.fillText(Math.round(tot).toLocaleString('fr-FR')+' €',cx,baseY-bh-eh-8);
+    ctx.fillStyle=m===curKey?blue:muted;ctx.font='11px ui-monospace,SF Mono,Menlo,monospace';
+    ctx.fillText(new Date(m+'-01').toLocaleDateString('fr-FR',{month:'short'}).replace('.','')+(m===curKey?' · en cours':''),cx,baseY+18);
   });
 }
 
@@ -2638,7 +2637,7 @@ function descHtml(text,meta){const d=splitDesc(text);const id='d'+Math.random().
   setTimeout(()=>{const root=document.getElementById(id);if(!root)return;const show=k=>{root.querySelectorAll('.desc-tabs button[data-k]').forEach(b=>b.classList.toggle('on',b.dataset.k===k));root.querySelector('.desc-text').textContent=d[k]||'(pas de version Vestiaire)';root.dataset.k=k};
     root.querySelectorAll('.desc-tabs button[data-k]').forEach(b=>b.onclick=()=>show(b.dataset.k));
     root.querySelector('.copy').onclick=async()=>{try{await navigator.clipboard.writeText(d.copy[root.dataset.k]||d[root.dataset.k]||'');toast('Copié')}catch(_){toast('Copie impossible, sélectionne le texte')}};show('vinted')},0);
-  return `<div id="${id}"><div class="desc-tabs"><button data-k="vinted">Vinted</button><button data-k="vestiaire">Vestiaire</button><button class="copy" style="flex:.6">Copier le texte</button></div><div class="desc-text"></div>${meta?`<div class="desc-meta">${meta}</div>`:''}</div>`}
+  return `<div id="${id}"><div class="desc-tabs"><button data-k="vinted">Vinted</button><button data-k="vestiaire">Vestiaire</button><button class="copy" style="flex:.6">Copier</button></div><div class="desc-text"></div>${meta?`<div class="desc-meta">${meta}</div>`:''}</div>`}
 window.showDesc=id=>{const b=S.bags.find(x=>x.id===id);if(!b||!b.listing_desc)return;el('descTitle').textContent=b.model+(b.variant?' · '+b.variant:'');el('descBody').innerHTML=descHtml(b.listing_desc,b.listing_desc_at?'générée le '+new Date(b.listing_desc_at).toLocaleDateString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'');openModal('modalDesc')};
 function openPhotos(){S.phImages=[];el('phThumbs').innerHTML='';el('phOut').innerHTML='';el('phNote').value='';
   const order={stock:0,listed:1,sold:2};const bags=[...S.bags].sort((a,b)=>(order[a.status]-order[b.status])||((a.listing_desc?1:0)-(b.listing_desc?1:0)));
