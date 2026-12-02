@@ -2360,7 +2360,7 @@ function soldWeek(){const ws=weekStart();return S.bags.filter(b=>b.status==='sol
 function padSoldOn(iso){return S.padlockSales.filter(s=>s.sale_date&&s.sale_date.slice(0,10)===iso).length}
 function padDailyAvg(){const n=7;let t=0;for(let i=1;i<=n;i++){const d=new Date();d.setDate(d.getDate()-i);t+=padSoldOn(dayISO(d))}return t/n}
 function padStockQty(){return S.padlockLots.reduce((a,l)=>a+(l.current_qty||0),0)}
-function padRupture(){const avg=Math.max(padDailyAvg(),PAD_DAY_GOAL*0.5);const days=Math.floor(padStockQty()/avg);const d=new Date();d.setDate(d.getDate()+days);return d}
+function padRupture(){const avg=PAD_DAY_GOAL;const days=Math.floor(padStockQty()/avg);const d=new Date();d.setDate(d.getDate()+days);return d}
 function monthBenef(){const m=new Date().toISOString().slice(0,7);let t=0;S.bags.forEach(b=>{if(b.status==='sold'&&b.sold_at&&b.sold_at.slice(0,7)===m)t+=(b.sold_price||0)-(b.buy_price||0)});S.padlockSales.forEach(s=>{if(s.sale_date&&s.sale_date.slice(0,7)===m){const l=S.padlockLots.find(x=>x.id===s.lot_id);const uc=l&&l.initial_qty?l.buy_price_total/l.initial_qty:0;t+=(s.sale_price||0)-uc}});return t}
 function frDate(d,o){return new Date(d).toLocaleDateString('fr-FR',o||{day:'numeric',month:'short'}).replace(/\.$/,'')}
 
