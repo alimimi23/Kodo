@@ -1166,7 +1166,8 @@ body{overflow-x:hidden}
     <h2 id="modalLotTitle">Nouveau lot</h2>
     <input type="hidden" id="lotId"/>
     <div class="fg"><label>Nom (optionnel)</label><input id="lotName" placeholder="Ex: Lot Sandy oct 2026"/></div>
-    <div class="fg-row"><div><label>Quantité initiale</label><input type="number" id="lotQty" step="1"/></div><div><label>Prix d'achat du lot (€)</label><input type="number" id="lotBuyPrice" step="0.01"/></div></div>
+    <div class="fg-row"><div><label>Quantité initiale</label><input type="number" id="lotQty" step="1"/></div><div id="lotCurWrap" style="display:none"><label>Quantité restante</label><input type="number" id="lotCur" step="1"/></div></div>
+    <div class="fg-row"><div><label>Prix d'achat du lot (€)</label><input type="number" id="lotBuyPrice" step="0.01"/></div></div>
     <div class="fg"><label>Valeur de vente totale attendue (€)</label><input type="number" id="lotTarget" step="0.01"/></div>
     <p style="font-size:12px;color:var(--text-subtle)">Soit ~<span id="lotAvgPreview">0</span>€ par cadenas en moyenne</p>
     <div class="modal-actions"><button class="btn-ghost" data-close="modalLot">Annuler</button><button class="btn-chrome" id="lotSave">Enregistrer</button></div>
@@ -1775,7 +1776,7 @@ document.addEventListener('DOMContentLoaded',()=>{const b=document.getElementByI
 
 /* ============ GENERATOR ============ */
 let genTimer;
-function populateGenStock(){el('genFromStock').innerHTML='<option value="">— Sélectionner un sac —</option>'+S.bags.map(b=>`<option value="${b.id}">${esc(b.brand)} — ${esc(b.model)}${b.variant?' · '+esc(b.variant):''}</option>`).join('')}
+function populateGenStock(){const _v=el('genFromStock').value;el('genFromStock').innerHTML='<option value="">— Sélectionner un sac —</option>'+S.bags.map(b=>`<option value="${b.id}">${esc(b.brand)} — ${esc(b.model)}${b.variant?' · '+esc(b.variant):''}</option>`).join('');el('genFromStock').value=_v}
 el('genFromStock').onchange=e=>{const b=S.bags.find(x=>x.id===e.target.value);if(!b)return;el('genBrand').value=b.brand;el('genModel').value=b.model;el('genVariant').value=b.variant||'';el('genCondition').value=b.condition||'Neuf'};
 el('genTemplate').oninput=e=>{S.genTemplate=e.target.value;clearTimeout(genTimer);genTimer=setTimeout(async()=>{const {data}=await sb.from('generator_templates').select('id').eq('user_id',S.user.id).eq('is_default',true).maybeSingle();if(data){await sb.from('generator_templates').update({template_text:S.genTemplate}).eq('id',data.id)}else{await sb.from('generator_templates').insert([{name:'Default',template_text:S.genTemplate,is_default:true}])}},600)};
 el('btnGenerate').onclick=()=>{
@@ -1840,7 +1841,7 @@ function renderTasks(){
         <div class="task-tags">
           <span class="task-tag">${esc(t.category||'')}</span>
           ${bag?`<span class="task-tag">📦 ${esc(bag.brand)} ${esc(bag.model)}</span>`:''}
-          ${t.subtasks&&t.subtasks.length?`<span class="task-tag">${t.subtasks.filter(s=>s.done).length}/${t.subtasks.length}</span>`:''}
+          ${t.subtasks&&t.subtasks.length?`<span class="task-tag">${taskSubs(t).filter(s=>s.done).length}/${t.subtasks.length}</span>`:''}
         </div>
       </div>
       <button class="task-del" onclick="delTask('${t.id}')">✕</button>
@@ -2268,7 +2269,9 @@ function setAucPay(isPP){
   el('aucL3').textContent=isPP?'PayPal (+ 4 %)':'Wise (0 %)';
   calcAucnet();
 }
+let _calcInit=false;
 function initCalculs(){
+  if(_calcInit)return;_calcInit=true;
   ['aucTaux','aucKg','aucEkg','aucDecl'].forEach(k=>{try{const v=localStorage.getItem(k);if(v!==null)el(k).value=v}catch(_){}});
   ['aucPrix','aucTaux','aucKg','aucEkg','aucDecl'].forEach(k=>el(k).addEventListener('input',calcAucnet));
   document.querySelectorAll('.pay-seg').forEach(b=>b.onclick=()=>setAucPay(b.dataset.pay==='paypal'));
@@ -2282,14 +2285,15 @@ function padlockStockValue(){return S.padlockLots.reduce((a,l)=>a+lotCurrentValu
 function padlockSalesPending(){return S.padlockSales.filter(s=>!s.payment_received&&!S.pendingPadlocks.has(s.id))}
 function padlockSalesPendingTotal(){return padlockSalesPending().reduce((a,s)=>a+parseFloat(s.sale_price||0),0)}
 
-el('btnAddLot').onclick=()=>{el('lotId').value='';el('lotName').value='';el('lotQty').value='';el('lotBuyPrice').value='';el('lotTarget').value='';el('lotAvgPreview').textContent='0';el('modalLotTitle').textContent='Nouveau lot';openModal('modalLot')};
+el('btnAddLot').onclick=()=>{el('lotCurWrap').style.display='none';el('lotId').value='';el('lotName').value='';el('lotQty').value='';el('lotBuyPrice').value='';el('lotTarget').value='';el('lotAvgPreview').textContent='0';el('modalLotTitle').textContent='Nouveau lot';openModal('modalLot')};
 ['lotQty','lotTarget'].forEach(id=>el(id).oninput=()=>{const q=parseFloat(el('lotQty').value)||0;const t=parseFloat(el('lotTarget').value)||0;el('lotAvgPreview').textContent=q?Math.round(t/q):'0'});
 el('lotSave').onclick=async()=>{
   const q=parseInt(el('lotQty').value),t=parseFloat(el('lotTarget').value),bp=parseFloat(el('lotBuyPrice').value);
   if(!q||!t||!bp){toast('Remplis tous les champs chiffrés');return}
   const id=el('lotId').value;
   if(id){
-    const upd={name:el('lotName').value||null,target_total:t,buy_price_total:bp};
+    const cur=parseInt(el('lotCur').value);if(isNaN(cur)||cur<0||cur>q){toast('Quantité restante invalide (0 à '+q+')');return}
+    const upd={name:el('lotName').value||null,initial_qty:q,current_qty:cur,target_total:t,buy_price_total:bp};
     const {error}=await sb.from('padlock_lots').update(upd).eq('id',id);
     if(error){toast('Erreur: '+error.message);return}
     Object.assign(S.padlockLots.find(l=>l.id===id),upd);
@@ -2301,7 +2305,7 @@ el('lotSave').onclick=async()=>{
   }
   closeModal('modalLot');renderPadlocks();renderTreso();toast('Lot enregistré');
 };
-window.editLot=(id)=>{const l=S.padlockLots.find(x=>x.id===id);if(!l)return;el('lotId').value=l.id;el('lotName').value=l.name||'';el('lotQty').value=l.initial_qty;el('lotBuyPrice').value=l.buy_price_total;el('lotTarget').value=l.target_total;el('lotAvgPreview').textContent=Math.round(lotAvgPrice(l));el('modalLotTitle').textContent='Modifier le lot';openModal('modalLot')};
+window.editLot=(id)=>{const l=S.padlockLots.find(x=>x.id===id);if(!l)return;el('lotId').value=l.id;el('lotName').value=l.name||'';el('lotQty').value=l.initial_qty;el('lotCur').value=l.current_qty;el('lotCurWrap').style.display='block';el('lotBuyPrice').value=l.buy_price_total;el('lotTarget').value=l.target_total;el('lotAvgPreview').textContent=Math.round(lotAvgPrice(l));el('modalLotTitle').textContent='Modifier le lot';openModal('modalLot')};
 window.delLot=(id)=>{confirmDialog('Supprimer le lot','Supprime aussi toutes ses ventes.',async()=>{const {error}=await sb.from('padlock_lots').delete().eq('id',id);if(error){toast('Erreur: '+error.message);return}S.padlockLots=S.padlockLots.filter(x=>x.id!==id);S.padlockSales=S.padlockSales.filter(x=>x.lot_id!==id);renderPadlocks();renderTreso();toast('Lot supprimé')})};
 window.openSellPadlock=(lotId)=>{const l=S.padlockLots.find(x=>x.id===lotId);if(!l)return;if(l.current_qty<=0){toast('Lot épuisé');return}el('sellLotId').value=lotId;el('sellLotInfo').textContent=`${l.name||'Lot'} · ${l.current_qty} restants · prix moyen ${Math.round(lotAvgPrice(l))}€`;el('sellNumber').value='';el('sellPrice').value=Math.round(lotAvgPrice(l));el('sellDate').value=toISODate(new Date());openModal('modalSellPadlock')};
 el('sellPadlockSave').onclick=async()=>{
@@ -2408,6 +2412,8 @@ function padRupture(){const avg=PAD_DAY_GOAL;const days=Math.floor(padStockQty()
 function monthBenef(){const m=new Date().toISOString().slice(0,7);let t=0;S.bags.forEach(b=>{if(b.status==='sold'&&b.sold_at&&b.sold_at.slice(0,7)===m)t+=(b.sold_price||0)-(b.buy_price||0)});S.padlockSales.forEach(s=>{if(s.sale_date&&s.sale_date.slice(0,7)===m){const l=S.padlockLots.find(x=>x.id===s.lot_id);const uc=l&&l.initial_qty?l.buy_price_total/l.initial_qty:0;t+=(s.sale_price||0)-uc}});return t}
 function frDate(d,o){return new Date(d).toLocaleDateString('fr-FR',o||{day:'numeric',month:'short'}).replace(/\.$/,'')}
 
+function taskSubs(t){const subs=(t.subtasks||[]).map(x=>({...x}));const day=t.due_date&&t.due_date.slice(0,10);
+  if(/cadenas/i.test(t.title||'')&&subs.length&&day){const n=Math.min(subs.length,padSoldOn(day));subs.forEach((x,i)=>x.done=i<n)}return subs}
 function renderLive(){const n=soldWeek().length;const p=el('livePill');if(p)p.innerHTML=`<i></i>${n} / ${WEEK_GOAL} sacs vendus · semaine`}
 
 function renderDash(){
@@ -2420,7 +2426,7 @@ function renderDash(){
   const padToday=padSoldOn(today);
   el('dDate').textContent=now.toLocaleDateString('fr-FR',{weekday:'short',day:'2-digit',month:'short'}).replace(/\.$/,'')+' — Tableau de bord';
   el('dHead').innerHTML=(dThu===0?'Paiement Sandy aujourd’hui.':dThu===1?'Paiement Sandy demain.':`Paiement Sandy dans ${dThu}&nbsp;jours.`)+`<br><span class="g">${left?left+' sac'+(left>1?'s':'')+' à vendre ':'Objectif atteint '}</span><span class="hdot"></span><span class="g"> d'ici&nbsp;jeudi.</span>`;
-  el('dHl').innerHTML=`${P.pay?`<span>À payer</span><b>−${Math.round(P.pay).toLocaleString('fr-FR')} €</b>`:''}<span>Cadenas</span><em>${padToday} / ${PAD_DAY_GOAL}</em><span>Vendus</span><em>${sw} / ${WEEK_GOAL}</em>`;
+  el('dHl').innerHTML=`${P.pay?`<span>À payer</span><b>−${Math.round(P.pay).toLocaleString('fr-FR')} €</b>`:''}<span>Cadenas</span><em>${padToday} / ${PAD_DAY_GOAL}</em><span>À encaisser</span><em class="gr">+${Math.round(P.sales).toLocaleString('fr-FR')} €</em>`;
   const mb=monthBenef();
   el('dKpis').innerHTML=`
     <div class="kpi glass"><div class="lab">Compte</div><div class="v">${kfmt(S.balance||0)}</div><div class="s">${P.sales?'+'+Math.round(P.sales).toLocaleString('fr-FR')+' € de ventes en attente':'aucune vente en attente'}</div></div>
@@ -2469,7 +2475,7 @@ function renderDash(){
   // 04 aujourd'hui
   const tt=S.tasks.filter(x=>x.due_date&&x.due_date.slice(0,10)===today);
   el('dTodayN').textContent=`${tt.filter(x=>x.is_done).length} / ${tt.length}`;
-  el('dToday').innerHTML=tt.length?tt.map(x=>{const subs=x.subtasks||[];return `<div class="tk ${x.is_done?'done':''}"><div class="box" onclick="toggleTask('${x.id}')"></div><div><div class="tt">${esc(x.title)}</div>${x.description?`<div class="tm">${esc(x.description)}</div>`:''}${subs.length?`<div class="prog">${subs.map(s=>`<i class="${s.done?'f':''}"></i>`).join('')}</div>`:''}</div><span class="n">${x.is_done?'fait':subs.length?subs.filter(s=>s.done).length+' / '+subs.length:esc(x.category||'')}</span></div>`}).join(''):'<div class="tm" style="padding:20px 0">Rien de prévu aujourd’hui.</div>';
+  el('dToday').innerHTML=tt.length?tt.map(x=>{const subs=taskSubs(x);return `<div class="tk ${x.is_done?'done':''}"><div class="box" onclick="toggleTask('${x.id}')"></div><div><div class="tt">${esc(x.title)}</div>${x.description?`<div class="tm">${esc(x.description)}</div>`:''}${subs.length?`<div class="prog">${subs.map(s=>`<i class="${s.done?'f':''}"></i>`).join('')}</div>`:''}</div><span class="n">${x.is_done?'fait':subs.length?subs.filter(s=>s.done).length+' / '+subs.length:esc(x.category||'')}</span></div>`}).join(''):'<div class="tm" style="padding:20px 0">Rien de prévu aujourd’hui.</div>';
   // 05 stock
   const rows=[...S.bags.filter(b=>b.status!=='sold'),...soldWeek()].slice(0,7);
   el('dStockN').textContent=`${S.bags.filter(b=>b.status!=='sold').length} en stock`;
@@ -2681,6 +2687,15 @@ function renderGlass(){try{renderLive();renderHeads();renderDash();renderTresoWf
 function renderAll(){renderStock();renderTreso();renderObj();renderCal();renderTasks();renderPadlocks();renderFlux();renderStats();populateGenStock();populateTaskBags();populateDatalists();updateFreezeBtn();initCalculs();if(S.genTemplate)el('genTemplate').value=S.genTemplate;renderGlass()}
 window.addEventListener('resize',renderTrendChart);
 initGlass();
+/* Après chaque écriture (ajout, modif, suppression), tout l'affichage se recalcule */
+let _rrTimer;
+function refreshAllViews(){clearTimeout(_rrTimer);_rrTimer=setTimeout(()=>{
+  const a=document.activeElement;const typing=a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&!a.closest('.overlay');
+  try{if(typing){renderGlass();try{renderStats()}catch(_){}}else renderAll()}catch(e){console.warn('refresh',e)}
+},120)}
+(function hookWrites(){try{let proto=Object.getPrototypeOf(sb.from('tasks').select('id'));while(proto&&!Object.prototype.hasOwnProperty.call(proto,'then'))proto=Object.getPrototypeOf(proto);
+  if(!proto||proto.__kodoHooked)return;const orig=proto.then;proto.__kodoHooked=true;
+  proto.then=function(res,rej){const m=String(this.method||'GET').toUpperCase();const p=orig.call(this,res,rej);if(m!=='GET'&&m!=='HEAD'){Promise.resolve(p).finally(()=>setTimeout(refreshAllViews,0))}return p}}catch(e){console.warn('hookWrites',e)}})();
 /* Synchro auto : recharge les données quand tu reviens sur l'onglet, toutes les 2 min, et au changement de jour */
 let _syncing=false,_lastSync=Date.now(),_lastDay=new Date().toDateString();
 async function autoSync(force){
