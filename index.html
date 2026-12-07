@@ -473,6 +473,26 @@ input,select,textarea{background:var(--solid);border-radius:12px;border-color:va
 }
 
 body{overflow-x:hidden}
+
+/* Commandes / réception / partenaire */
+.sv-tabs{display:flex;gap:8px;margin:-4px 0 18px;flex-wrap:wrap}
+.ord{padding:16px 18px;margin-bottom:14px;border-radius:18px}
+.ord-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ord-h .t{font-weight:600;font-size:15px;flex:1;min-width:150px}
+.ord-h .m{font-family:var(--mono);font-size:12px;color:var(--text-muted)}
+.ord-items{margin-top:10px}
+.ord-it{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:7px 0;border-top:1px dashed rgba(127,127,127,.22)}
+.ord-it span:last-child{font-family:var(--mono);color:var(--text-muted);white-space:nowrap}
+.pill{font-family:var(--mono);font-size:11px;padding:3px 9px;border-radius:99px;background:rgba(127,127,127,.13);color:var(--text-muted);white-space:nowrap}
+.pill.ok{background:rgba(52,199,89,.15);color:#1f8a3b}
+.pill.wait{background:rgba(255,159,10,.16);color:#b86e00}
+.pill.pt{background:rgba(176,122,60,.16);color:#8a5e2c}
+.grp-h{grid-column:1/-1;font-family:var(--mono);font-size:12px;color:var(--text-muted);margin:6px 0 -8px;display:flex;gap:10px;align-items:center}
+.part-kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
+.part-kpi>div{padding:14px 16px;border-radius:16px}
+.part-kpi b{display:block;font-size:21px;margin-top:4px;letter-spacing:-.02em}
+.part-kpi span{font-size:12px;color:var(--text-muted)}
+.bagc .tags{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -572,6 +592,14 @@ body{overflow-x:hidden}
         <div><h1>Stock</h1><p class="sub" id="stockSub"><span>0</span> pièces · valeur estimée <span>0 €</span></p></div>
         <button class="btn-chrome" id="btnAddBag">+ Ajouter un sac</button>
       </div>
+      <div class="f-tabs sv-tabs" id="stockViews">
+        <button class="f-tab active" data-sv="home">À la maison <span class="cnt" id="cntHome">0</span></button>
+        <button class="f-tab" data-sv="orders">Commandes <span class="cnt" id="cntOrders">0</span></button>
+        <button class="f-tab" data-sv="partner">Partenaire <span class="cnt" id="cntPartner">0</span></button>
+      </div>
+      <div id="svOrders" style="display:none"></div>
+      <div id="svPartner" style="display:none"></div>
+      <div id="svHome">
       <div class="filters">
         <div class="f-tabs">
           <button class="f-tab active" data-stat="all">Tous <span class="cnt" id="cntAll">0</span></button>
@@ -588,9 +616,10 @@ body{overflow-x:hidden}
         <select id="filterBrand"><option value="">Toutes marques</option></select>
         <select id="filterPlatform"><option value="">Toutes plateformes</option><option>Vinted</option><option>Vestiaire Collective</option><option>Rebag</option><option>Autre</option></select>
         <select id="filterCondition"><option value="">Tous états</option><option>Neuf</option><option>TBE</option><option>BE</option><option>Correct</option></select>
-        <select id="sortBy"><option value="created_desc">Plus récent</option><option value="dormant">Listés depuis + longtemps</option><option value="price_desc">Prix le plus cher</option></select>
+        <select id="sortBy"><option value="created_desc">Plus récent</option><option value="dormant">Listés depuis + longtemps</option><option value="price_desc">Prix le plus cher</option><option value="order">Par commande</option></select>
       </div>
       <div id="bagsGrid" class="grid"></div>
+      </div>
       <div class="ship glass"><div class="ch"><span>Suivi colis</span><span><button class="chip" id="btnAddShip">+ Nouveau suivi</button></span></div><div id="shipList"></div></div>
     </section>
 
@@ -964,6 +993,12 @@ body{overflow-x:hidden}
     <div class="fg-row"><div><label>Variante / Couleur</label><input id="bagVariant" list="colorDatalist" autocomplete="off"/></div><div><label>N° série / Date code</label><input id="bagSerial"/></div></div>
     <div class="fg-row"><div><label>Dimensions</label><input id="bagDims"/></div><div><label>État</label><select id="bagCondition"><option>Neuf</option><option>TBE</option><option>BE</option><option>Correct</option></select></div></div>
     <div class="fg-row"><div><label>Prix d'achat (€)</label><input type="number" id="bagBuyPrice" step="0.01"/></div><div><label>Prix de vente visé (€)</label><input type="number" id="bagTargetPrice" step="0.01"/></div></div>
+    <div class="fg-row"><div><label>Commande (n° ou date)</label><input id="bagOrder" list="orderDatalist" autocomplete="off" placeholder="Ex : Aucnet 897"/></div>
+      <div style="display:flex;flex-direction:column;justify-content:flex-end;gap:8px;padding-bottom:4px">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;margin:0"><input type="checkbox" id="bagReceived" style="width:auto;margin:0"/>Reçu (à la maison)</label>
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;margin:0"><input type="checkbox" id="bagPartner" style="width:auto;margin:0"/>Partenaire (bénéf 50/50)</label>
+      </div></div>
+    <datalist id="orderDatalist"></datalist>
     <div class="fg"><label>Fournisseur</label><select id="bagSupplier"><option value="">—</option><option>Sandy (Aucnet)</option><option>Ogate</option><option>Autre</option></select></div>
     <div class="modal-actions"><button class="btn-ghost" data-close="modalBag">Annuler</button><button class="btn-chrome" id="bagSave">Enregistrer</button></div>
   </div>
@@ -1170,6 +1205,11 @@ body{overflow-x:hidden}
     <div class="fg-row"><div><label>Prix d'achat du lot (€)</label><input type="number" id="lotBuyPrice" step="0.01"/></div></div>
     <div class="fg"><label>Valeur de vente totale attendue (€)</label><input type="number" id="lotTarget" step="0.01"/></div>
     <p style="font-size:12px;color:var(--text-subtle)">Soit ~<span id="lotAvgPreview">0</span>€ par cadenas en moyenne</p>
+    <div class="fg-row"><div><label>Commande (n° ou date)</label><input id="lotOrder" list="orderDatalist" autocomplete="off" placeholder="Ex : Aucnet 897"/></div>
+      <div style="display:flex;flex-direction:column;justify-content:flex-end;gap:8px;padding-bottom:4px">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;margin:0"><input type="checkbox" id="lotReceived" style="width:auto;margin:0"/>Reçu (à la maison)</label>
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;margin:0"><input type="checkbox" id="lotPartner" style="width:auto;margin:0"/>Partenaire (bénéf 50/50)</label>
+      </div></div>
     <div class="modal-actions"><button class="btn-ghost" data-close="modalLot">Annuler</button><button class="btn-chrome" id="lotSave">Enregistrer</button></div>
   </div>
 </div>
@@ -1313,6 +1353,75 @@ updateThemeIcon();
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',updateThemeIcon);
 el('themeBtn').onclick=()=>{const c=document.documentElement.getAttribute('data-theme');const sd=window.matchMedia('(prefers-color-scheme: dark)').matches;const a=c||(sd?'dark':'light');const nt=a==='dark'?'light':'dark';document.documentElement.setAttribute('data-theme',nt);try{localStorage.setItem('kodo_theme',nt)}catch(_){}updateThemeIcon();try{renderAll()}catch(_){}};
 
+/* ============ COMMANDES / PARTENAIRE ============ */
+const PARTNER_SHARE=0.5;
+function shareOf(x){return x&&x.partner?PARTNER_SHARE:1}
+function bagPrice(b){return parseFloat(b.status==='sold'?b.sold_price:(b.listed_price||b.target_price))||0}
+// Ce qui compte dans TA tréso : prix plein pour ton stock, ½ bénéf pour le stock partenaire
+function myShareBag(b){const p=bagPrice(b);return b.partner?PARTNER_SHARE*(p-(parseFloat(b.buy_price)||0)):p}
+function lotUnitCost(l){return l&&l.initial_qty?(parseFloat(l.buy_price_total)||0)/l.initial_qty:0}
+function lotMyValue(l){return l.partner?(l.current_qty||0)*PARTNER_SHARE*(lotAvgPrice(l)-lotUnitCost(l)):lotCurrentValue(l)}
+function padSaleMine(s){const l=S.padlockLots.find(x=>x.id===s.lot_id);const p=parseFloat(s.sale_price)||0;return l&&l.partner?PARTNER_SHARE*(p-lotUnitCost(l)):p}
+// Argent encaissé qui revient au partenaire (sa mise + sa moitié du bénéf), tant que pas reversé
+function partnerDueBag(b){if(!b.partner||b.status!=='sold'||!b.payment_received||b.partner_settled)return 0;const c=parseFloat(b.buy_price)||0,p=parseFloat(b.sold_price)||0;return c+PARTNER_SHARE*(p-c)}
+function partnerDueLot(l){if(!l.partner)return 0;const uc=lotUnitCost(l);const got=S.padlockSales.filter(s=>s.lot_id===l.id&&s.payment_received).reduce((a,s)=>{const p=parseFloat(s.sale_price)||0;return a+uc+PARTNER_SHARE*(p-uc)},0);return Math.max(0,got-(parseFloat(l.partner_paid)||0))}
+function partnerDue(){return S.bags.reduce((a,b)=>a+partnerDueBag(b),0)+S.padlockLots.reduce((a,l)=>a+partnerDueLot(l),0)}
+function orderKey(r){return r?String(r):''}
+function orderRefs(){return [...new Set([...S.bags.map(b=>b.order_ref),...S.padlockLots.map(l=>l.order_ref)].filter(Boolean))]}
+function orderItems(ref){return {bags:S.bags.filter(b=>b.order_ref===ref),lots:S.padlockLots.filter(l=>l.order_ref===ref)}}
+function orderReceived(ref){const o=orderItems(ref);const all=[...o.bags,...o.lots];return all.length?all.every(x=>x.received!==false):false}
+function fillOrderDatalist(){el('orderDatalist').innerHTML=orderRefs().sort().reverse().map(r=>`<option value="${esc(r)}">`).join('')}
+['bagOrder','lotOrder'].forEach(id=>el(id).addEventListener('change',()=>{const r=el(id).value.trim();el(id==='bagOrder'?'bagReceived':'lotReceived').checked=r?orderReceived(r):true}));
+S.stockView='home';
+window.goStockView=v=>{S.stockView=v;if(typeof showView==='function')try{showView('stock')}catch(_){}document.querySelector('[data-view="stock"]')?.click();renderStockViews()};
+document.querySelectorAll('[data-sv]').forEach(t=>t.onclick=()=>{S.stockView=t.dataset.sv;renderStockViews()});
+window.receiveOrder=async(ref,val)=>{
+  const a=await sb.from('bags').update({received:val}).eq('order_ref',ref);
+  const b=await sb.from('padlock_lots').update({received:val}).eq('order_ref',ref);
+  const err=a.error||b.error;if(err){toast('Erreur: '+err.message);return}
+  S.bags.forEach(x=>{if(x.order_ref===ref)x.received=val});S.padlockLots.forEach(x=>{if(x.order_ref===ref)x.received=val});
+  renderStock();renderPadlocks();toast(val?'Commande reçue · visible dans le stock':'Commande remise en transit');
+};
+window.settleBag=async id=>{const b=S.bags.find(x=>x.id===id);if(!b)return;const due=partnerDueBag(b);confirmDialog('Reversé au partenaire',`Tu lui as donné ${fmt2(due)} (sa mise + ½ bénéf) ? Retire aussi ce montant de ton solde.`,async()=>{const {error}=await sb.from('bags').update({partner_settled:true}).eq('id',id);if(error){toast('Erreur: '+error.message);return}b.partner_settled=true;renderStock();renderTreso();toast('Partenaire réglé')})};
+window.settleLot=async id=>{const l=S.padlockLots.find(x=>x.id===id);if(!l)return;const due=partnerDueLot(l);if(due<0.5){toast('Rien à reverser');return}confirmDialog('Reversé au partenaire',`Tu lui as donné ${fmt2(due)} pour ce lot ? Retire aussi ce montant de ton solde.`,async()=>{const np=(parseFloat(l.partner_paid)||0)+due;const {error}=await sb.from('padlock_lots').update({partner_paid:np}).eq('id',id);if(error){toast('Erreur: '+error.message);return}l.partner_paid=np;renderStock();renderTreso();toast('Partenaire réglé')})};
+function renderStockViews(){
+  const v=S.stockView||'home';
+  document.querySelectorAll('[data-sv]').forEach(t=>t.classList.toggle('active',t.dataset.sv===v));
+  el('svHome').style.display=v==='home'?'':'none';el('svOrders').style.display=v==='orders'?'':'none';el('svPartner').style.display=v==='partner'?'':'none';
+  const refs=orderRefs();
+  el('cntHome').textContent=S.bags.filter(b=>isHome(b)&&b.status!=='sold').length;
+  el('cntOrders').textContent=refs.filter(r=>!orderReceived(r)).length||refs.length;
+  el('cntPartner').textContent=S.bags.filter(b=>b.partner&&b.status!=='sold').length+S.padlockLots.filter(l=>l.partner&&l.current_qty>0).length;
+  if(v==='orders')renderOrders();if(v==='partner')renderPartner();
+}
+function renderOrders(){
+  const refs=orderRefs().sort((a,b)=>(orderReceived(a)-orderReceived(b))||b.localeCompare(a));
+  if(!refs.length){el('svOrders').innerHTML='<div class="empty">Aucune commande. Renseigne le champ « Commande » quand tu ajoutes un sac ou un lot.</div>';return}
+  el('svOrders').innerHTML=refs.map(r=>{const o=orderItems(r);const rec=orderReceived(r);
+    const cost=o.bags.reduce((a,b)=>a+(parseFloat(b.buy_price)||0),0)+o.lots.reduce((a,l)=>a+(parseFloat(l.buy_price_total)||0),0);
+    const val=o.bags.reduce((a,b)=>a+bagPrice(b),0)+o.lots.reduce((a,l)=>a+(parseFloat(l.target_total)||0),0);
+    const nPad=o.lots.reduce((a,l)=>a+(l.initial_qty||0),0);const nPart=o.bags.filter(b=>b.partner).length+o.lots.filter(l=>l.partner).length;
+    const benef=val-cost;
+    const items=[...o.bags.map(b=>`<div class="ord-it"><span>${esc(b.model)}${b.variant?' · '+esc(b.variant):''}${b.serial_number?' <span class="pill">'+esc(b.serial_number)+'</span>':''}${b.partner?' <span class="pill pt">Partenaire</span>':''}${b.status==='sold'?' <span class="pill ok">Vendu</span>':''}</span><span>${b.buy_price?Math.round(b.buy_price)+' → ':''}${Math.round(bagPrice(b))} €</span></div>`),
+      ...o.lots.map(l=>`<div class="ord-it"><span>${esc(l.name||'Lot cadenas')} · ${l.initial_qty} cadenas${l.partner?' <span class="pill pt">Partenaire</span>':''}</span><span>${Math.round(l.buy_price_total||0)} → ${Math.round(l.target_total||0)} €</span></div>`)].join('');
+    return `<div class="ord glass"><div class="ord-h"><div class="t">${esc(r)}</div><span class="pill ${rec?'ok':'wait'}">${rec?'Reçue':'En transit'}</span>
+      <span class="m">${o.bags.length} sac${o.bags.length>1?'s':''}${nPad?' · '+nPad+' cadenas':''}${nPart?' · '+nPart+' partenaire':''} · coût ${fmt(cost)} · revente ${fmt(val)} · <b style="color:var(--text)">${benef>=0?'+':''}${fmt(benef)}</b>${cost?' ('+Math.round(benef/cost*100)+' %)':''}</span>
+      ${rec?`<button class="btn-ghost" style="padding:6px 12px;font-size:12px" onclick="receiveOrder('${esc(r).replace(/'/g,"\\'")}',false)">↺ En transit</button>`:`<button class="btn-chrome" style="padding:8px 14px;font-size:12.5px" onclick="receiveOrder('${esc(r).replace(/'/g,"\\'")}',true)">✓ Commande reçue</button>`}</div>
+      <div class="ord-items">${items}</div></div>`}).join('');
+}
+function renderPartner(){
+  const bags=S.bags.filter(b=>b.partner),lots=S.padlockLots.filter(l=>l.partner);
+  if(!bags.length&&!lots.length){el('svPartner').innerHTML='<div class="empty">Aucun article partenaire. Coche « Partenaire » sur un sac ou un lot.</div>';return}
+  const invest=bags.reduce((a,b)=>a+(parseFloat(b.buy_price)||0),0)+lots.reduce((a,l)=>a+(parseFloat(l.buy_price_total)||0),0);
+  const benefTot=bags.reduce((a,b)=>a+bagPrice(b)-(parseFloat(b.buy_price)||0),0)+lots.reduce((a,l)=>{const uc=lotUnitCost(l);const sold=S.padlockSales.filter(s=>s.lot_id===l.id).reduce((x,s)=>x+(parseFloat(s.sale_price)||0)-uc,0);return a+sold+(l.current_qty||0)*(lotAvgPrice(l)-uc)},0);
+  const realised=bags.filter(b=>b.status==='sold').reduce((a,b)=>a+(b.sold_price||0)-(b.buy_price||0),0)+lots.reduce((a,l)=>{const uc=lotUnitCost(l);return a+S.padlockSales.filter(s=>s.lot_id===l.id).reduce((x,s)=>x+(parseFloat(s.sale_price)||0)-uc,0)},0);
+  const due=partnerDue();
+  const kpi=`<div class="part-kpi"><div class="glass"><span>Mise partenaire</span><b>${fmt(invest)}</b></div><div class="glass"><span>Bénéf total estimé</span><b>${fmt(benefTot)}</b></div><div class="glass"><span>Ta part (50 %)</span><b>${fmt(benefTot*PARTNER_SHARE)}</b></div><div class="glass"><span>Bénéf déjà réalisé</span><b>${fmt(realised)}</b></div><div class="glass"><span>À lui reverser maintenant</span><b style="color:${due>0.5?'#b86e00':'inherit'}">${fmt(due)}</b></div></div>`;
+  const cards=bags.map(b=>{const d=partnerDueBag(b);return bagCardHtml(b).replace(/<\/div>$/,'')+(d>0.5?`<div style="margin-top:10px"><button class="btn-chrome" style="width:100%;padding:8px;font-size:12px" onclick="event.stopPropagation();settleBag('${b.id}')">Reverser ${fmt2(d)}</button></div>`:(b.partner_settled?'<div class="tags" style="margin-top:8px"><span class="pill ok">Partenaire réglé</span></div>':''))+'</div>'}).join('');
+  const lotRows=lots.map(l=>{const d=partnerDueLot(l);const uc=lotUnitCost(l);return `<div class="ord-it"><span>${esc(l.name||'Lot cadenas')} · ${l.current_qty}/${l.initial_qty} restants${l.received===false?' <span class="pill wait">En transit</span>':''}${(parseFloat(l.partner_paid)||0)>0?' <span class="pill ok">déjà reversé '+fmt(l.partner_paid)+'</span>':''}</span><span>coût ${fmt2(uc)}/u ${d>0.5?`<button class="btn-chrome" style="padding:5px 10px;font-size:11.5px;margin-left:8px" onclick="settleLot('${l.id}')">Reverser ${fmt2(d)}</button>`:''}</span></div>`}).join('');
+  el('svPartner').innerHTML=kpi+(bags.length?`<div class="grid">${cards}</div>`:'')+(lots.length?`<div class="ord glass" style="margin-top:18px"><div class="ord-h"><div class="t">Cadenas partenaire</div></div><div class="ord-items">${lotRows}</div></div>`:'')+`<p style="font-size:12px;color:var(--text-subtle);margin-top:14px">Dans ta tréso : seulement ta moitié du bénéfice. Quand une vente est encaissée, la mise + sa moitié s'affichent dans « Stock à payer » jusqu'à ce que tu cliques « Reverser ».</p>`;
+}
+
 /* ============ STOCK ============ */
 function openBagModal(b){
   el('modalBagTitle').textContent=b?'Modifier le sac':'Ajouter un sac';
@@ -1322,6 +1431,8 @@ function openBagModal(b){
   el('bagDims').value=b?.dimensions||'';el('bagCondition').value=b?.condition||'Neuf';
   el('bagBuyPrice').value=b?.buy_price||'';el('bagTargetPrice').value=b?.target_price||'';
   el('bagSupplier').value=b?.supplier||'';
+  el('bagOrder').value=b?.order_ref||'';el('bagReceived').checked=b?b.received!==false:true;el('bagPartner').checked=!!b?.partner;
+  fillOrderDatalist();
   populateDatalists();
   openModal('modalBag');
 }
@@ -1330,7 +1441,7 @@ el('bagSave').onclick=async()=>{
   const brand=el('bagBrand').value.trim(),model=el('bagModel').value.trim();
   if(!brand||!model){toast('Marque et modèle requis');return}
   const newTarget=parseFloat(el('bagTargetPrice').value)||null;
-  const data={brand,model,variant:el('bagVariant').value.trim()||null,serial_number:el('bagSerial').value.trim()||null,dimensions:el('bagDims').value.trim()||null,condition:el('bagCondition').value,buy_price:parseFloat(el('bagBuyPrice').value)||null,target_price:newTarget,supplier:el('bagSupplier').value||null};
+  const data={brand,model,variant:el('bagVariant').value.trim()||null,serial_number:el('bagSerial').value.trim()||null,dimensions:el('bagDims').value.trim()||null,condition:el('bagCondition').value,buy_price:parseFloat(el('bagBuyPrice').value)||null,target_price:newTarget,supplier:el('bagSupplier').value||null,order_ref:el('bagOrder').value.trim()||null,received:el('bagReceived').checked,partner:el('bagPartner').checked};
   const id=el('bagId').value;
   if(id){
     const existing=S.bags.find(b=>b.id===id);
@@ -1348,15 +1459,18 @@ el('bagSave').onclick=async()=>{
   closeModal('modalBag');renderStock();renderTreso();renderFlux();renderPadlocks();toast('Sac enregistré')
 };
 
+function isHome(b){return !b.partner&&b.received!==false}
 function renderStock(){
+  const home=S.bags.filter(isHome);
   const stats={all:0,stock:0,listed:0,sold:0};let value=0;
-  S.bags.forEach(b=>{stats[b.status]++;if(b.status!=='sold'){stats.all++;value+=b.target_price||0}});
+  home.forEach(b=>{stats[b.status]++;if(b.status!=='sold'){stats.all++;value+=b.target_price||0}});
+  renderStockViews();
   el('cntAll').textContent=stats.all;el('cntStock').textContent=stats.stock;el('cntListed').textContent=stats.listed;el('cntSold').textContent=stats.sold;
   el('stockSub').innerHTML=`<span>${stats.all}</span> pièces · valeur estimée <span>${fmt(value)}</span>`;
   const brands=[...new Set(S.bags.map(b=>b.brand))].sort();
   const brandSel=el('filterBrand');const cur=brandSel.value;
   brandSel.innerHTML='<option value="">Toutes marques</option>'+brands.map(b=>`<option${cur===b?' selected':''}>${esc(b)}</option>`).join('');
-  let list=S.bags.filter(b=>{
+  let list=home.filter(b=>{
     if(S.stockFilter==='all'&&b.status==='sold')return false;
     if(S.stockFilter!=='all'&&b.status!==S.stockFilter)return false;
     if(S.stockBrand&&b.brand!==S.stockBrand)return false;
@@ -1368,9 +1482,11 @@ function renderStock(){
   if(S.stockSort==='created_desc')list.sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
   else if(S.stockSort==='dormant')list.sort((a,b)=>new Date(a.listed_at||'9999')-new Date(b.listed_at||'9999'));
   else if(S.stockSort==='price_desc')list.sort((a,b)=>(b.target_price||0)-(a.target_price||0));
+  else if(S.stockSort==='order')list.sort((a,b)=>orderKey(b.order_ref).localeCompare(orderKey(a.order_ref))||new Date(b.created_at)-new Date(a.created_at));
   const grid=el('bagsGrid');
-  if(!list.length){grid.innerHTML='<div class="empty" style="grid-column:1/-1">Aucun sac. Clique "+ Ajouter un sac" pour commencer.</div>';return}
-  grid.innerHTML=list.map(bagCardHtml).join('');
+  if(!list.length){grid.innerHTML='<div class="empty" style="grid-column:1/-1">Aucun sac à la maison. Les sacs en transit sont dans « Commandes ».</div>';if(typeof renderGlass==='function')renderGlass();return}
+  if(S.stockSort==='order'){let last=null,html='';list.forEach(b=>{const r=b.order_ref||'Sans commande';if(r!==last){const n=list.filter(x=>(x.order_ref||'Sans commande')===r).length;html+=`<div class="grp-h"><span class="pill">${esc(r)}</span>${n} sac${n>1?'s':''}</div>`;last=r}html+=bagCardHtml(b)});grid.innerHTML=html}
+  else grid.innerHTML=list.map(bagCardHtml).join('');
   if(typeof renderGlass==='function')renderGlass();
 }
 
@@ -1462,13 +1578,13 @@ function renderTreso(){
   el('balanceInput').value=S.balance||'';
   // Valeur stock (sacs non vendus + cadenas en lot)
   const stockBags=S.bags.filter(b=>b.status!=='sold');
-  const stockBagsValue=stockBags.reduce((a,b)=>a+parseFloat(b.listed_price||b.target_price||0),0);
+  const stockBagsValue=stockBags.reduce((a,b)=>a+myShareBag(b),0);
   const stockPadlocksValue=padlockStockValue();
   const stockValue=stockBagsValue+stockPadlocksValue;
   el('stockValue').textContent=fmt(stockValue);
   // Ventes en attente d'encaissement
   const salesList=S.bags.filter(b=>b.status==='sold'&&!b.payment_received&&!S.pendingHidden.has(b.id));
-  const salesBagsTotal=salesList.reduce((a,b)=>a+parseFloat(b.sold_price||0),0);
+  const salesBagsTotal=salesList.reduce((a,b)=>a+myShareBag(b),0);
   const salesPadlocksTotal=padlockSalesPendingTotal();
   const salesTotal=salesBagsTotal+salesPadlocksTotal;
   el('salesTotal').textContent=fmt(salesTotal);
@@ -1477,7 +1593,7 @@ function renderTreso(){
     el('salesList').innerHTML=salesList.map(b=>`<div class="tres-row">
       <div class="tres-check" onclick="markSaleReceived('${b.id}')" title="Marquer encaissé"></div>
       <div class="tres-info"><div class="tres-desc">${esc(b.brand)} · ${esc(b.model)}${b.variant?' · '+esc(b.variant):''}</div><div class="tres-meta">Vendu le ${b.sold_at?new Date(b.sold_at).toLocaleDateString('fr-FR',{day:'2-digit',month:'short',year:'numeric'}):'—'}</div></div>
-      <div class="tres-amount pos">${fmt2(b.sold_price)}</div>
+      <div class="tres-amount pos">${b.partner?'<span class="pill pt" style="margin-right:6px">½ bénéf</span>'+fmt2(myShareBag(b)):fmt2(b.sold_price)}</div>
     </div>`).join('')
   }
   const eList=el('entriesList');
@@ -1525,14 +1641,16 @@ function renderTreso(){
     }).join('')
   }
   // Stock à payer (déduit directement de la tréso totale)
-  const payT=payableTotal();
+  const pDue=partnerDue();
+  const payT=payableTotal()+pDue;
   el('payableTotal').textContent=payT?'-'+fmt(payT):'0 €';
-  el('payableList').innerHTML=!S.stockPayables.length?'<div class="empty" style="padding:20px">Aucun stock à payer.</div>':S.stockPayables.map(p=>`<div class="tres-row">
+  const pLine=pDue>0.5?`<div class="tres-row" style="opacity:.9;cursor:pointer" onclick="goStockView('partner')" title="Voir Partenaire"><div class="tres-check" style="background:#B07A3C;border-color:#B07A3C;pointer-events:none;color:#fff;font-size:11px">½</div><div class="tres-info"><div class="tres-desc">À reverser au partenaire <span style="font-size:11px;color:var(--text-subtle);font-weight:400">(coût + ½ bénéf · auto)</span></div></div><div class="tres-amount neg" style="pointer-events:none">-${fmt2(pDue)}</div></div>`:'';
+  el('payableList').innerHTML=pLine+(!S.stockPayables.length?(pLine?'':'<div class="empty" style="padding:20px">Aucun stock à payer.</div>'):S.stockPayables.map(p=>`<div class="tres-row">
       <div class="tres-check" onclick="paidPayable('${p.id}')" title="Payé · retirer"></div>
       <div class="tres-info"><div class="tres-desc">${esc(p.description)}</div>${p.date?`<div class="tres-meta">Ajouté le ${new Date(p.date).toLocaleDateString('fr-FR',{day:'2-digit',month:'short'})}</div>`:''}</div>
       <div class="tres-amount neg" onclick="editPayable('${p.id}')" title="Modifier le montant">-${fmt2(p.amount)}</div>
       <div class="tres-actions"><button class="icon-btn danger" onclick="delPayable('${p.id}')">✕</button></div>
-    </div>`).join('');
+    </div>`).join(''));
   const total=S.balance+stockValue+salesTotal+entriesTotal-payT;
   S.tresoParts={balance:S.balance||0,stock:stockValue,sales:salesTotal,entries:entriesTotal,pay:payT,total};
   el('totalTreso').textContent=fmt(total);
@@ -1857,21 +1975,21 @@ function renderStats(){
   // Sacs
   const bagsSold=S.bags.filter(b=>b.status==='sold');
   const bagsStock=S.bags.filter(b=>b.status!=='sold');
-  const bagsSoldBenef=bagsSold.reduce((a,b)=>a+((b.sold_price||0)-(b.buy_price||0)),0);
-  const bagsPotBenef=bagsStock.reduce((a,b)=>a+((b.listed_price||b.target_price||0)-(b.buy_price||0)),0);
+  const bagsSoldBenef=bagsSold.reduce((a,b)=>a+((b.sold_price||0)-(b.buy_price||0))*shareOf(b),0);
+  const bagsPotBenef=bagsStock.reduce((a,b)=>a+((b.listed_price||b.target_price||0)-(b.buy_price||0))*shareOf(b),0);
   const bagsMargins=bagsSold.filter(b=>b.buy_price).map(b=>((b.sold_price||0)-b.buy_price)/b.buy_price*100);
   const bagsAvgMargin=bagsMargins.length?Math.round(bagsMargins.reduce((a,x)=>a+x,0)/bagsMargins.length):0;
   // Cadenas
   const padSoldBenef=S.padlockSales.reduce((a,s)=>{
     const lot=S.padlockLots.find(l=>l.id===s.lot_id);
     const unitCost=lot&&lot.initial_qty?lot.buy_price_total/lot.initial_qty:0;
-    return a+((s.sale_price||0)-unitCost);
+    return a+((s.sale_price||0)-unitCost)*shareOf(lot);
   },0);
   const padPotBenef=S.padlockLots.reduce((a,l)=>{
     if(!l.initial_qty)return a;
     const unitCost=l.buy_price_total/l.initial_qty;
     const unitSell=lotAvgPrice(l);
-    return a+(unitSell-unitCost)*l.current_qty;
+    return a+(unitSell-unitCost)*l.current_qty*shareOf(l);
   },0);
   const padSoldCount=S.padlockSales.length;
   const padStockCount=S.padlockLots.reduce((a,l)=>a+(l.current_qty||0),0);
@@ -1903,8 +2021,8 @@ function renderStats(){
   el('statPadlocksMargin').textContent=padMargins.length?padAvgMargin+' %':'—';
   // Grouper par mois
   const byMonth={};
-  bagsSold.forEach(b=>{if(!b.sold_at)return;const k=b.sold_at.slice(0,7);const benef=(b.sold_price||0)-(b.buy_price||0);if(!byMonth[k])byMonth[k]={benef:0,count:0};byMonth[k].benef+=benef;byMonth[k].count++});
-  S.padlockSales.forEach(s=>{if(!s.sale_date)return;const k=s.sale_date.slice(0,7);const lot=S.padlockLots.find(l=>l.id===s.lot_id);const uc=lot&&lot.initial_qty?lot.buy_price_total/lot.initial_qty:0;const benef=(s.sale_price||0)-uc;if(!byMonth[k])byMonth[k]={benef:0,count:0};byMonth[k].benef+=benef;byMonth[k].count++});
+  bagsSold.forEach(b=>{if(!b.sold_at)return;const k=b.sold_at.slice(0,7);const benef=((b.sold_price||0)-(b.buy_price||0))*shareOf(b);if(!byMonth[k])byMonth[k]={benef:0,count:0};byMonth[k].benef+=benef;byMonth[k].count++});
+  S.padlockSales.forEach(s=>{if(!s.sale_date)return;const k=s.sale_date.slice(0,7);const lot=S.padlockLots.find(l=>l.id===s.lot_id);const uc=lot&&lot.initial_qty?lot.buy_price_total/lot.initial_qty:0;const benef=((s.sale_price||0)-uc)*shareOf(lot);if(!byMonth[k])byMonth[k]={benef:0,count:0};byMonth[k].benef+=benef;byMonth[k].count++});
   const months=Object.keys(byMonth).sort();
   // Moyenne
   const actMonths=new Set([...months,...Object.keys(EXTRA_BENEF)]);
@@ -2281,11 +2399,11 @@ function initCalculs(){
 /* ============ CADENAS ============ */
 function lotAvgPrice(lot){return lot.initial_qty?(lot.target_total/lot.initial_qty):0}
 function lotCurrentValue(lot){return (lot.current_qty||0)*lotAvgPrice(lot)}
-function padlockStockValue(){return S.padlockLots.reduce((a,l)=>a+lotCurrentValue(l),0)}
+function padlockStockValue(){return S.padlockLots.reduce((a,l)=>a+lotMyValue(l),0)}
 function padlockSalesPending(){return S.padlockSales.filter(s=>!s.payment_received&&!S.pendingPadlocks.has(s.id))}
-function padlockSalesPendingTotal(){return padlockSalesPending().reduce((a,s)=>a+parseFloat(s.sale_price||0),0)}
+function padlockSalesPendingTotal(){return padlockSalesPending().reduce((a,s)=>a+padSaleMine(s),0)}
 
-el('btnAddLot').onclick=()=>{el('lotCurWrap').style.display='none';el('lotId').value='';el('lotName').value='';el('lotQty').value='';el('lotBuyPrice').value='';el('lotTarget').value='';el('lotAvgPreview').textContent='0';el('modalLotTitle').textContent='Nouveau lot';openModal('modalLot')};
+el('btnAddLot').onclick=()=>{el('lotOrder').value='';el('lotReceived').checked=true;el('lotPartner').checked=false;fillOrderDatalist();el('lotCurWrap').style.display='none';el('lotId').value='';el('lotName').value='';el('lotQty').value='';el('lotBuyPrice').value='';el('lotTarget').value='';el('lotAvgPreview').textContent='0';el('modalLotTitle').textContent='Nouveau lot';openModal('modalLot')};
 ['lotQty','lotTarget'].forEach(id=>el(id).oninput=()=>{const q=parseFloat(el('lotQty').value)||0;const t=parseFloat(el('lotTarget').value)||0;el('lotAvgPreview').textContent=q?Math.round(t/q):'0'});
 el('lotSave').onclick=async()=>{
   const q=parseInt(el('lotQty').value),t=parseFloat(el('lotTarget').value),bp=parseFloat(el('lotBuyPrice').value);
@@ -2293,21 +2411,21 @@ el('lotSave').onclick=async()=>{
   const id=el('lotId').value;
   if(id){
     const cur=parseInt(el('lotCur').value);if(isNaN(cur)||cur<0||cur>q){toast('Quantité restante invalide (0 à '+q+')');return}
-    const upd={name:el('lotName').value||null,initial_qty:q,current_qty:cur,target_total:t,buy_price_total:bp};
+    const upd={name:el('lotName').value||null,initial_qty:q,current_qty:cur,target_total:t,buy_price_total:bp,order_ref:el('lotOrder').value.trim()||null,received:el('lotReceived').checked,partner:el('lotPartner').checked};
     const {error}=await sb.from('padlock_lots').update(upd).eq('id',id);
     if(error){toast('Erreur: '+error.message);return}
     Object.assign(S.padlockLots.find(l=>l.id===id),upd);
   }else{
-    const row={name:el('lotName').value||null,initial_qty:q,current_qty:q,target_total:t,buy_price_total:bp};
+    const row={name:el('lotName').value||null,initial_qty:q,current_qty:q,target_total:t,buy_price_total:bp,order_ref:el('lotOrder').value.trim()||null,received:el('lotReceived').checked,partner:el('lotPartner').checked};
     const {data,error}=await sb.from('padlock_lots').insert([row]).select().single();
     if(error){toast('Erreur: '+error.message);return}
     S.padlockLots.unshift(data);
   }
   closeModal('modalLot');renderPadlocks();renderTreso();toast('Lot enregistré');
 };
-window.editLot=(id)=>{const l=S.padlockLots.find(x=>x.id===id);if(!l)return;el('lotId').value=l.id;el('lotName').value=l.name||'';el('lotQty').value=l.initial_qty;el('lotCur').value=l.current_qty;el('lotCurWrap').style.display='block';el('lotBuyPrice').value=l.buy_price_total;el('lotTarget').value=l.target_total;el('lotAvgPreview').textContent=Math.round(lotAvgPrice(l));el('modalLotTitle').textContent='Modifier le lot';openModal('modalLot')};
+window.editLot=(id)=>{const l=S.padlockLots.find(x=>x.id===id);if(!l)return;el('lotId').value=l.id;el('lotName').value=l.name||'';el('lotQty').value=l.initial_qty;el('lotCur').value=l.current_qty;el('lotCurWrap').style.display='block';el('lotBuyPrice').value=l.buy_price_total;el('lotTarget').value=l.target_total;el('lotOrder').value=l.order_ref||'';el('lotReceived').checked=l.received!==false;el('lotPartner').checked=!!l.partner;fillOrderDatalist();el('lotAvgPreview').textContent=Math.round(lotAvgPrice(l));el('modalLotTitle').textContent='Modifier le lot';openModal('modalLot')};
 window.delLot=(id)=>{confirmDialog('Supprimer le lot','Supprime aussi toutes ses ventes.',async()=>{const {error}=await sb.from('padlock_lots').delete().eq('id',id);if(error){toast('Erreur: '+error.message);return}S.padlockLots=S.padlockLots.filter(x=>x.id!==id);S.padlockSales=S.padlockSales.filter(x=>x.lot_id!==id);renderPadlocks();renderTreso();toast('Lot supprimé')})};
-window.openSellPadlock=(lotId)=>{const l=S.padlockLots.find(x=>x.id===lotId);if(!l)return;if(l.current_qty<=0){toast('Lot épuisé');return}el('sellLotId').value=lotId;el('sellLotInfo').textContent=`${l.name||'Lot'} · ${l.current_qty} restants · prix moyen ${Math.round(lotAvgPrice(l))}€`;el('sellNumber').value='';el('sellPrice').value=Math.round(lotAvgPrice(l));el('sellDate').value=toISODate(new Date());openModal('modalSellPadlock')};
+window.openSellPadlock=(lotId)=>{const l=S.padlockLots.find(x=>x.id===lotId);if(!l)return;if(l.received===false){toast('Lot pas encore reçu · déclare la commande reçue dans Stock → Commandes');return}if(l.current_qty<=0){toast('Lot épuisé');return}el('sellLotId').value=lotId;el('sellLotInfo').textContent=`${l.name||'Lot'} · ${l.current_qty} restants · prix moyen ${Math.round(lotAvgPrice(l))}€`;el('sellNumber').value='';el('sellPrice').value=Math.round(lotAvgPrice(l));el('sellDate').value=toISODate(new Date());openModal('modalSellPadlock')};
 el('sellPadlockSave').onclick=async()=>{
   const lotId=el('sellLotId').value;const price=parseFloat(el('sellPrice').value);
   if(!price||price<=0){toast('Prix invalide');return}
@@ -2357,7 +2475,7 @@ function renderPadlocks(){
       const margin=l.buy_price_total?Math.round((l.target_total-l.buy_price_total)/l.buy_price_total*100):0;
       return `<div class="tres-row" style="align-items:flex-start;padding:16px 0">
         <div class="tres-info">
-          <div class="tres-desc">${esc(l.name||'Lot sans nom')}</div>
+          <div class="tres-desc">${esc(l.name||'Lot sans nom')}${l.received===false?' <span class="pill wait">En transit</span>':''}${l.partner?' <span class="pill pt">Partenaire</span>':''}</div>
           <div class="tres-meta">${l.current_qty}/${l.initial_qty} restants · prix moyen ${Math.round(avg)}€ · achat ${fmt(l.buy_price_total)} · marge potentielle ${margin}%</div>
         </div>
         <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px">
@@ -2409,7 +2527,7 @@ function padSoldOn(iso){return S.padlockSales.filter(s=>s.sale_date&&s.sale_date
 function padDailyAvg(){const n=7;let t=0;for(let i=1;i<=n;i++){const d=new Date();d.setDate(d.getDate()-i);t+=padSoldOn(dayISO(d))}return t/n}
 function padStockQty(){return S.padlockLots.reduce((a,l)=>a+(l.current_qty||0),0)}
 function padRupture(){const avg=PAD_DAY_GOAL;const days=Math.floor(padStockQty()/avg);const d=new Date();d.setDate(d.getDate()+days);return d}
-function monthBenef(){const m=new Date().toISOString().slice(0,7);let t=0;S.bags.forEach(b=>{if(b.status==='sold'&&b.sold_at&&b.sold_at.slice(0,7)===m)t+=(b.sold_price||0)-(b.buy_price||0)});S.padlockSales.forEach(s=>{if(s.sale_date&&s.sale_date.slice(0,7)===m){const l=S.padlockLots.find(x=>x.id===s.lot_id);const uc=l&&l.initial_qty?l.buy_price_total/l.initial_qty:0;t+=(s.sale_price||0)-uc}});return t}
+function monthBenef(){const m=new Date().toISOString().slice(0,7);let t=0;S.bags.forEach(b=>{if(b.status==='sold'&&b.sold_at&&b.sold_at.slice(0,7)===m)t+=((b.sold_price||0)-(b.buy_price||0))*shareOf(b)});S.padlockSales.forEach(s=>{if(s.sale_date&&s.sale_date.slice(0,7)===m){const l=S.padlockLots.find(x=>x.id===s.lot_id);const uc=l&&l.initial_qty?l.buy_price_total/l.initial_qty:0;t+=((s.sale_price||0)-uc)*shareOf(l)}});return t}
 function frDate(d,o){return new Date(d).toLocaleDateString('fr-FR',o||{day:'numeric',month:'short'}).replace(/\.$/,'')}
 
 function taskSubs(t){const subs=(t.subtasks||[]).map(x=>({...x}));const day=t.due_date&&t.due_date.slice(0,10);
@@ -2515,8 +2633,8 @@ function renderDashTimeline(){
 function renderHeads(){
   const H=(v,html)=>{const h=document.querySelector(`#view-${v} .page-head h1`);if(h)h.innerHTML=html};
   const listed=S.bags.filter(b=>b.status==='listed').length,stock=S.bags.filter(b=>b.status==='stock').length;
-  const route=(S.shipments||[]).filter(s=>!shipDone(s)).reduce((a,s)=>a+((s.bags||[]).length||0),0);
-  H('stock',`${listed} sac${listed>1?'s':''} en vente.<br><span class="g">${route?route+' en route du Japon.':stock+' en stock.'}</span>`);
+  const transit=S.bags.filter(b=>b.received===false&&b.status!=='sold').length,homeN=S.bags.filter(b=>isHome(b)&&b.status==='stock').length,homeL=S.bags.filter(b=>isHome(b)&&b.status==='listed').length;
+  H('stock',`${homeL} sac${homeL>1?'s':''} en vente.<br><span class="g">${homeN} à la maison${transit?' · '+transit+' en route':''}.</span>`);
   const P=S.tresoParts||{total:0,pay:0};
   H('treso',`${Math.round(P.total).toLocaleString('fr-FR')} €.<br><span class="g">${P.pay?'−'+Math.round(P.pay).toLocaleString('fr-FR')+' € à payer.':'Rien à payer.'}</span>`);
   const cur=objCurIdx(),starts=objStarts(cur);const far=Math.min(MOIS.length-1,cur+7);const finFar=starts[far]+objNet(far,cur);
@@ -2525,7 +2643,7 @@ function renderHeads(){
   H('padlocks',`${PAD_DAY_GOAL} par jour.<br><span class="g">Rupture vers le ${frDate(padRupture())}.</span>`);
   const mon=nextDow(1);H('src',`Prochaine vente Aucnet.<br><span class="g">${mon.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'short'})} · 08:00.</span>`);
   const m=new Date().toISOString().slice(0,7);const pm=new Date();pm.setMonth(pm.getMonth()-1);const pk=pm.toISOString().slice(0,7);
-  const mb=k=>{let t=EXTRA_BENEF[k]||0;S.bags.forEach(b=>{if(b.status==='sold'&&b.sold_at&&b.sold_at.slice(0,7)===k)t+=(b.sold_price||0)-(b.buy_price||0)});S.padlockSales.forEach(s=>{if(s.sale_date&&s.sale_date.slice(0,7)===k){const l=S.padlockLots.find(x=>x.id===s.lot_id);t+=(s.sale_price||0)-(l&&l.initial_qty?l.buy_price_total/l.initial_qty:0)}});return t};
+  const mb=k=>{let t=EXTRA_BENEF[k]||0;S.bags.forEach(b=>{if(b.status==='sold'&&b.sold_at&&b.sold_at.slice(0,7)===k)t+=((b.sold_price||0)-(b.buy_price||0))*shareOf(b)});S.padlockSales.forEach(s=>{if(s.sale_date&&s.sale_date.slice(0,7)===k){const l=S.padlockLots.find(x=>x.id===s.lot_id);t+=((s.sale_price||0)-(l&&l.initial_qty?l.buy_price_total/l.initial_qty:0))*shareOf(l)}});return t};
   H('stats',`+${Math.round(mb(pk)).toLocaleString('fr-FR')} € en ${pm.toLocaleDateString('fr-FR',{month:'long'})}.<br><span class="g">+${Math.round(mb(m)).toLocaleString('fr-FR')} € en ${new Date().toLocaleDateString('fr-FR',{month:'long'})}.</span>`);
   H('gen','Générateur.<br><span class="g">Photos → annonce.</span>');H('calc','Calculs.<br><span class="g">Coût rendu Japon.</span>');H('flux','Flux.<br><span class="g">Ce qui entre cette semaine.</span>');
 }
@@ -2613,7 +2731,7 @@ function bagCardHtml(b){
   const price=b.status==='sold'?b.sold_price:(b.listed_price||b.target_price);const m=price&&b.buy_price?price-b.buy_price:null;
   const num=String(S.bags.indexOf(b)+1).padStart(3,'0');
   const boxes=b.status==='sold'?[[Math.round(b.sold_price||0),'vendu €'],[b.sold_at?frDate(b.sold_at):'—','le'],[b.payment_received?'oui':'non','payé']]:[[daysSince(b.listed_at||b.created_at),'jours'],[b.buy_price&&price?Math.round((price-b.buy_price)/b.buy_price*100)+'%':'—','marge'],[esc(b.condition||'—'),'état']];
-  return `<div class="bagc glass ${b.status==='sold'?'sold':''}" onclick="openActions('${b.id}')"><div class="bt"><span class="st ${k[0]}">${k[1]}</span>${b.listing_desc?`<button class="desc-badge" onclick="event.stopPropagation();showDesc('${b.id}')">Desc ✓</button>`:`<span>N° ${num}</span>`}</div><div class="bn">${esc(b.model)}</div><div class="bv">${esc([b.brand,b.variant].filter(Boolean).join(' · '))}</div><div class="bs">${boxes.map(([v,l])=>`<span><b>${v}</b>${l}</span>`).join('')}</div><div class="bf"><span>${b.buy_price?Math.round(b.buy_price)+' → ':''}<b>${price?Math.round(price)+' €':'—'}</b></span><span class="gr">${m!==null?(m>=0?'+':'')+Math.round(m):''}</span></div></div>`;
+  return `<div class="bagc glass ${b.status==='sold'?'sold':''}" onclick="openActions('${b.id}')"><div class="bt"><span class="st ${k[0]}">${k[1]}</span>${b.listing_desc?`<button class="desc-badge" onclick="event.stopPropagation();showDesc('${b.id}')">Desc ✓</button>`:`<span>N° ${num}</span>`}</div><div class="bn">${esc(b.model)}</div><div class="bv">${esc([b.brand,b.variant].filter(Boolean).join(' · '))}</div>${(b.partner||b.received===false||b.order_ref)?`<div class="tags">${b.received===false?'<span class="pill wait">En transit</span>':''}${b.partner?'<span class="pill pt">Partenaire</span>':''}${b.order_ref?`<span class="pill">${esc(b.order_ref)}</span>`:''}</div>`:''}<div class="bs">${boxes.map(([v,l])=>`<span><b>${v}</b>${l}</span>`).join('')}</div><div class="bf"><span>${b.buy_price?Math.round(b.buy_price)+' → ':''}<b>${price?Math.round(price)+' €':'—'}</b></span><span class="gr">${m!==null?(m>=0?'+':'')+Math.round(m):''}</span></div></div>`;
 }
 
 /* CEO (branché à /api/ceo à l'étape suivante) */
