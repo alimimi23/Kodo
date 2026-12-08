@@ -474,6 +474,7 @@ input,select,textarea{background:var(--solid);border-radius:12px;border-color:va
 
 body{overflow-x:hidden}
 
+#modalConfirm{z-index:120}
 /* Commandes / réception / partenaire */
 .sv-tabs{display:flex;gap:8px;margin:-4px 0 18px;flex-wrap:wrap}
 .ord{padding:16px 18px;margin-bottom:14px;border-radius:18px}
@@ -1140,6 +1141,7 @@ body{overflow-x:hidden}
       <div class="obj-head-row">
         <span class="obj-head-label">Début du mois en cours</span>
         <input type="number" id="projStart" class="obj-balance-input" placeholder="0" step="0.01"/>
+        <button class="btn-ghost" id="projPaste" style="margin-left:auto;padding:7px 14px;font-size:12.5px" title="Copier la projection principale dans ce scénario">📋 Coller la principale</button>
       </div>
       <div class="obj-scroll"><table class="obj-table" id="projTable"></table></div>
     </div>
@@ -1785,8 +1787,9 @@ function renderProjection(){
   const data=projData();const start=projStart();
   el('projStart').value=start||'';
   let html=headRow()+'<tbody>';
-  let treso=start;
+  let treso=start;const cur=objCurIdx();
   MOIS.forEach((m,i)=>{
+    if(i<cur)return; // mois passés masqués
     const d=data[i];const pret=i>=13?240:0;
     const net=(d.revenu||0)+(d.autre_revenu||0)+(d.formation||0)-(d.sorties||0)-(d.charges||0)-pret;
     const fin=treso+net;
@@ -1818,13 +1821,14 @@ function renderProjection(){
   });
 }
 function updateProjCalculated(){
-  const data=projData();let treso=projStart();
+  const data=projData();let treso=projStart();const cur=objCurIdx();
   const tbody=document.querySelector('#projTable tbody');if(!tbody)return;
   MOIS.forEach((m,i)=>{
+    if(i<cur)return;
     const d=data[i];const pret=i>=13?240:0;
     const net=(d.revenu||0)+(d.autre_revenu||0)+(d.formation||0)-(d.sorties||0)-(d.charges||0)-pret;
     const fin=treso+net;
-    const tr=tbody.children[i];
+    const tr=tbody.children[i-cur];
     if(tr){
       if(tr.children[1])tr.children[1].textContent=fmt(treso);
       const netCell=tr.children[8];
@@ -1842,6 +1846,20 @@ document.addEventListener('DOMContentLoaded',()=>{
     currentProjScenario=t.dataset.proj;
     document.querySelectorAll('.proj-tab').forEach(x=>{const a=x.dataset.proj===currentProjScenario;x.classList.toggle('active',a);x.style.background=a?'var(--text)':'transparent';x.style.color=a?'var(--bg)':'var(--text-muted)'});
     renderProjection();
+  });
+  const pp=document.getElementById('projPaste');
+  if(pp)pp.onclick=()=>confirmDialog('Coller la projection principale',`Remplace le scénario ${currentProjScenario==='pessimistic'?'pessimiste':'optimiste'} (mois en cours et suivants) par les valeurs de la projection principale.`,async()=>{
+    const cur=objCurIdx();const data=projData();const rows=[];
+    setProjStart(S.objStart||0);
+    for(let i=cur;i<MOIS.length;i++){const m=S.objData[i]||{};const d=data[i];
+      d.sorties=i===cur&&typeof sortiesMoisCourant==='function'?sortiesMoisCourant():(m.sorties||0);d.revenu=m.revenu||0;d.autre_revenu=m.autre_revenu||0;d.formation=m.formation||0;d.charges=m.charges||0;
+      rows.push({user_id:S.user.id,scenario:currentProjScenario,month_index:i,sorties:d.sorties,revenu:d.revenu,autre_revenu:d.autre_revenu,formation:d.formation,charges:d.charges,starting_balance:i===0?projStart():0})}
+    // le solde de départ du scénario est stocké sur month_index 0
+    const d0=data[0];rows.push({user_id:S.user.id,scenario:currentProjScenario,month_index:0,sorties:d0.sorties||0,revenu:d0.revenu||0,autre_revenu:d0.autre_revenu||0,formation:d0.formation||0,charges:d0.charges||0,starting_balance:projStart()});
+    const uniq=Object.values(rows.reduce((a,r)=>(a[r.month_index]=r,a),{}));
+    const {error}=await sb.from('objectives').upsert(uniq,{onConflict:'user_id,scenario,month_index'});
+    if(error){toast('Erreur: '+error.message);return}
+    renderProjection();toast('Projection principale collée');
   });
   const ps=document.getElementById('projStart');
   if(ps)ps.oninput=e=>{setProjStart(parseFloat(e.target.value)||0);clearTimeout(projTimer);projTimer=setTimeout(async()=>{const d=projData()[0];await sb.from('objectives').upsert({user_id:S.user.id,scenario:currentProjScenario,month_index:0,sorties:d.sorties||0,revenu:d.revenu||0,autre_revenu:d.autre_revenu||0,formation:d.formation||0,charges:d.charges||0,starting_balance:projStart()},{onConflict:'user_id,scenario,month_index'})},400);renderProjection()};
