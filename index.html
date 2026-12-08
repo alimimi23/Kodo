@@ -1013,6 +1013,7 @@ body{overflow-x:hidden}
     <div class="action-grid">
       <button class="action-btn" data-act="listed"><span class="ab-label">Marquer listé</span><span class="ab-desc">Plateforme + prix</span></button>
       <button class="action-btn" data-act="sold"><span class="ab-label">Marquer vendu</span><span class="ab-desc">Prix final TTC</span></button>
+      <button class="action-btn" data-act="unavail" id="actUnavail"><span class="ab-label" id="actUnavailLabel">Indisponible</span><span class="ab-desc" id="actUnavailDesc">Réparation, nettoyage…</span></button>
       <button class="action-btn" data-act="edit"><span class="ab-label">Éditer les infos</span><span class="ab-desc">Modifier la fiche</span></button>
       <button class="action-btn" data-act="delete" style="border-color:rgba(255,107,107,0.3)"><span class="ab-label" style="color:var(--red)">Supprimer</span><span class="ab-desc">Suppression définitive</span></button>
     </div>
@@ -1366,6 +1367,16 @@ updateThemeIcon();
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',updateThemeIcon);
 el('themeBtn').onclick=()=>{const c=document.documentElement.getAttribute('data-theme');const sd=window.matchMedia('(prefers-color-scheme: dark)').matches;const a=c||(sd?'dark':'light');const nt=a==='dark'?'light':'dark';document.documentElement.setAttribute('data-theme',nt);try{localStorage.setItem('kodo_theme',nt)}catch(_){}updateThemeIcon();try{renderAll()}catch(_){}};
 
+/* ============ INDISPONIBLE (réparation) ============ */
+async function setUnavailable(b,val){
+  let reason=null;
+  if(val){reason=(prompt('Raison (ex : réparation zip) :','Réparation')||'').trim()||'Réparation'}
+  const upd={unavailable:val,unavailable_reason:val?reason:null};
+  const {error}=await sb.from('bags').update(upd).eq('id',b.id);
+  if(error){toast('Erreur: '+error.message);return}
+  Object.assign(b,upd);renderStock();toast(val?'Sac indisponible · '+reason:'Sac de nouveau disponible');
+}
+
 /* ============ COMMANDES / PARTENAIRE ============ */
 let PARTNER_SHARE=0.5;
 function shareOf(x){return x&&x.partner?PARTNER_SHARE:1}
@@ -1513,12 +1524,17 @@ el('sortBy').onchange=e=>{S.stockSort=e.target.value;renderStock()};
 window.openActions=(id)=>{
   S.currentBagId=id;const b=S.bags.find(x=>x.id===id);
   el('modalActionsTitle').textContent=b.brand+' · '+b.model;
-  el('modalActionsStatus').textContent=b.status==='stock'?'En stock':b.status==='listed'?'Listé':'Vendu';
+  el('modalActionsStatus').textContent=(b.status==='stock'?'En stock':b.status==='listed'?'Listé':'Vendu')+(b.unavailable?' · indisponible'+(b.unavailable_reason?' ('+b.unavailable_reason+')':''):'');
+  el('actUnavail').style.display=b.status==='sold'?'none':'';
+  el('actUnavailLabel').textContent=b.unavailable?'Remettre disponible':'Indisponible';
+  el('actUnavailDesc').textContent=b.unavailable?'Retour de réparation':'Réparation, nettoyage…';
   openModal('modalActions');
 };
 document.querySelectorAll('[data-act]').forEach(btn=>btn.onclick=()=>{
   const act=btn.dataset.act;const b=S.bags.find(x=>x.id===S.currentBagId);
   closeModal('modalActions');
+  if((act==='listed'||act==='sold')&&b.unavailable){toast('Sac indisponible ('+(b.unavailable_reason||'réparation')+') · remets-le disponible d\'abord');return}
+  if(act==='unavail'){setUnavailable(b,!b.unavailable);return}
   if(act==='listed'){el('listPrice').value=b.target_price||'';el('listDate').value=b.listed_at?b.listed_at.slice(0,10):toISODate(new Date());openModal('modalListed')}
   else if(act==='sold'){el('soldPrice').value=b.listed_price||b.target_price||'';openModal('modalSold')}
   else if(act==='edit'){openBagModal(b)}
@@ -2744,7 +2760,7 @@ function bagCardHtml(b){
   const price=b.status==='sold'?b.sold_price:(b.listed_price||b.target_price);const m=price&&b.buy_price?price-b.buy_price:null;
   const num=String(S.bags.indexOf(b)+1).padStart(3,'0');
   const boxes=b.status==='sold'?[[Math.round(b.sold_price||0),'vendu €'],[b.sold_at?frDate(b.sold_at):'—','le'],[b.payment_received?'oui':'non','payé']]:[[daysSince(b.listed_at||b.created_at),'jours'],[b.buy_price&&price?Math.round((price-b.buy_price)/b.buy_price*100)+'%':'—','marge'],[esc(b.condition||'—'),'état']];
-  return `<div class="bagc glass ${b.status==='sold'?'sold':''}" onclick="openActions('${b.id}')"><div class="bt"><span class="st ${k[0]}">${k[1]}</span>${b.listing_desc?`<button class="desc-badge" onclick="event.stopPropagation();showDesc('${b.id}')">Desc ✓</button>`:`<span>N° ${num}</span>`}</div><div class="bn">${esc(b.model)}</div><div class="bv">${esc([b.brand,b.variant].filter(Boolean).join(' · '))}</div>${(b.partner||b.received===false||b.order_ref)?`<div class="tags">${b.received===false?'<span class="pill wait">En transit</span>':''}${b.partner?'<span class="pill pt">Partenaire</span>':''}${b.order_ref?`<span class="pill">${esc(b.order_ref)}</span>`:''}</div>`:''}<div class="bs">${boxes.map(([v,l])=>`<span><b>${v}</b>${l}</span>`).join('')}</div><div class="bf"><span>${b.buy_price?Math.round(b.buy_price)+' → ':''}<b>${price?Math.round(price)+' €':'—'}</b></span><span class="gr">${m!==null?(m>=0?'+':'')+Math.round(m):''}</span></div></div>`;
+  return `<div class="bagc glass ${b.status==='sold'?'sold':''}" onclick="openActions('${b.id}')"><div class="bt"><span class="st ${k[0]}">${k[1]}</span>${b.listing_desc?`<button class="desc-badge" onclick="event.stopPropagation();showDesc('${b.id}')">Desc ✓</button>`:`<span>N° ${num}</span>`}</div><div class="bn">${esc(b.model)}</div><div class="bv">${esc([b.brand,b.variant].filter(Boolean).join(' · '))}</div>${(b.partner||b.received===false||b.order_ref||b.unavailable)?`<div class="tags">${b.unavailable?`<span class="pill" style="background:rgba(255,59,48,.13);color:#c4271d">🔧 ${esc(b.unavailable_reason||'Indisponible')}</span>`:''}${b.received===false?'<span class="pill wait">En transit</span>':''}${b.partner?'<span class="pill pt">Partenaire</span>':''}${b.order_ref?`<span class="pill">${esc(b.order_ref)}</span>`:''}</div>`:''}<div class="bs">${boxes.map(([v,l])=>`<span><b>${v}</b>${l}</span>`).join('')}</div><div class="bf"><span>${b.buy_price?Math.round(b.buy_price)+' → ':''}<b>${price?Math.round(price)+' €':'—'}</b></span><span class="gr">${m!==null?(m>=0?'+':'')+Math.round(m):''}</span></div></div>`;
 }
 
 /* CEO (branché à /api/ceo à l'étape suivante) */
