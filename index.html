@@ -535,6 +535,7 @@ body{overflow-x:hidden}
           <button data-view="gen">Générateur</button>
           <button data-view="calc">Calculs</button>
           <button data-view="flux">Flux</button>
+          <button id="btnSettings" style="opacity:.55;font-size:12px">⚙ Réglages</button>
         </div>
       </nav>
       <div class="hdr-actions">
@@ -1058,6 +1059,17 @@ body{overflow-x:hidden}
     <div id="descBody"></div>
   </div>
 </div>
+<div class="overlay" id="modalSettings">
+  <div class="modal" style="position:relative;max-width:420px">
+    <button class="close-x" data-close="modalSettings">✕</button>
+    <h2>Réglages</h2>
+    <p style="font-size:12px;color:var(--text-subtle);margin:-6px 0 14px">Enregistrés dans Kōdo : pas besoin de modifier le code.</p>
+    <div class="fg-row"><div><label>Cadenas / jour</label><input type="number" id="setPadGoal" step="1" min="1"/></div><div><label>Sacs / semaine</label><input type="number" id="setWeekGoal" step="1" min="1"/></div></div>
+    <div class="fg-row"><div><label>Plancher cadenas (€)</label><input type="number" id="setPadFloor" step="0.5"/></div><div><label>Ta part partenaire (%)</label><input type="number" id="setPartner" step="5" min="0" max="100"/></div></div>
+    <div class="modal-actions"><button class="btn-ghost" data-close="modalSettings">Annuler</button><button class="btn-chrome" id="settingsSave">Enregistrer</button></div>
+  </div>
+</div>
+
 <div class="overlay" id="modalConfirm">
   <div class="modal" style="position:relative;max-width:380px">
     <h2 id="confirmTitle">Confirmer</h2>
@@ -1309,6 +1321,7 @@ async function loadAllData(){
     S.fluxLotQty=prefsRes.data.flux_lot_qty||{};
     if(prefsRes.data.flux_deadline)S.fluxDeadline=prefsRes.data.flux_deadline;
     S.objFrozen=!!prefsRes.data.obj_frozen;
+    applySettings(prefsRes.data.settings);
     // Sync localStorage pour cohérence
     localStorage.setItem('kodo_fluxChecked',JSON.stringify([...S.fluxChecked]));
     localStorage.setItem('kodo_fluxLotQty',JSON.stringify(S.fluxLotQty));
@@ -1354,7 +1367,7 @@ window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',upda
 el('themeBtn').onclick=()=>{const c=document.documentElement.getAttribute('data-theme');const sd=window.matchMedia('(prefers-color-scheme: dark)').matches;const a=c||(sd?'dark':'light');const nt=a==='dark'?'light':'dark';document.documentElement.setAttribute('data-theme',nt);try{localStorage.setItem('kodo_theme',nt)}catch(_){}updateThemeIcon();try{renderAll()}catch(_){}};
 
 /* ============ COMMANDES / PARTENAIRE ============ */
-const PARTNER_SHARE=0.5;
+let PARTNER_SHARE=0.5;
 function shareOf(x){return x&&x.partner?PARTNER_SHARE:1}
 function bagPrice(b){return parseFloat(b.status==='sold'?b.sold_price:(b.listed_price||b.target_price))||0}
 // Ce qui compte dans TA tréso : prix plein pour ton stock, ½ bénéf pour le stock partenaire
@@ -2513,7 +2526,7 @@ document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>closeModal(b.
 document.querySelectorAll('.overlay').forEach(o=>o.onclick=e=>{if(e.target===o)o.classList.remove('open')});
 
 /* ============ KŌDO GLASS : tableau de bord + visuels ============ */
-const WEEK_GOAL=6,PAD_DAY_GOAL=6,PAD_FLOOR=26;
+let WEEK_GOAL=6,PAD_DAY_GOAL=8,PAD_FLOOR=26;
 const MAX_GRID=[['Neverfull MM',52,650],['Keepall 45',44,500],['Speedy 25',44,525],['Speedy 30',30,410],['Papillon 26',30,350],['Miu Miu Vitello',31,500],['Gucci Hobo',27,330],['LV Looping',25,320],['Gucci Jackie',23,300],['Gucci Sukey',20,260]];
 const SHIP_STEPS=[['Gagné aux enchères','manuel'],['Payé · chez Sandy','manuel'],['Pris en charge DHL','auto'],['En transit · hub','auto'],['Dédouanement','auto'],['Livré','auto']];
 const cssv=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
@@ -2802,6 +2815,19 @@ function initGlass(){
 function renderGlass(){try{renderLive();renderHeads();renderDash();renderTresoWf();renderObjViz();renderPadViz();renderSrc();renderShipments()}catch(e){console.error('glass',e)}}
 
 /* ============ INIT ============ */
+/* ============ RÉGLAGES (stockés dans user_prefs.settings) ============ */
+function applySettings(st){st=st||{};S.settings=st;
+  if(+st.pad_day_goal>0)PAD_DAY_GOAL=+st.pad_day_goal;
+  if(+st.week_goal>0)WEEK_GOAL=+st.week_goal;
+  if(+st.pad_floor>0)PAD_FLOOR=+st.pad_floor;
+  if(st.partner_share!=null&&!isNaN(+st.partner_share))PARTNER_SHARE=Math.min(100,Math.max(0,+st.partner_share))/100;}
+el('btnSettings').onclick=()=>{el('moreMenu')?.classList.remove('open');el('setPadGoal').value=PAD_DAY_GOAL;el('setWeekGoal').value=WEEK_GOAL;el('setPadFloor').value=PAD_FLOOR;el('setPartner').value=Math.round(PARTNER_SHARE*100);openModal('modalSettings')};
+el('settingsSave').onclick=async()=>{
+  const st={...(S.settings||{}),pad_day_goal:parseInt(el('setPadGoal').value)||PAD_DAY_GOAL,week_goal:parseInt(el('setWeekGoal').value)||WEEK_GOAL,pad_floor:parseFloat(el('setPadFloor').value)||PAD_FLOOR,partner_share:parseFloat(el('setPartner').value)};
+  const {error}=await sb.from('user_prefs').upsert({user_id:S.user.id,settings:st,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+  if(error){toast('Erreur: '+error.message);return}
+  applySettings(st);closeModal('modalSettings');renderAll();toast('Réglages enregistrés');
+};
 function renderAll(){renderStock();renderTreso();renderObj();renderCal();renderTasks();renderPadlocks();renderFlux();renderStats();populateGenStock();populateTaskBags();populateDatalists();updateFreezeBtn();initCalculs();if(S.genTemplate)el('genTemplate').value=S.genTemplate;renderGlass()}
 window.addEventListener('resize',renderTrendChart);
 initGlass();
