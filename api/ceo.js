@@ -16,7 +16,7 @@ const DEFAULT_RULES = [
   "Prix Vinted affiché ≈ prix visé × 1,12, terminé par 9.",
   "Coût rendu Japon ≈ enchère ¥ × 0,00749 + 1,2 × frais de port (DHL 30 €/kg, TVA 20 % sur 50 % de la valeur + port).",
   "Vestiaire : Ali touche environ 80 % du prix.",
-  "Cadenas : plancher 26 €, objectif 6 ventes par jour.",
+  "Cadenas : plancher 26 €, objectif 8 ventes par jour.",
   "Paiements Sandy le jeudi. Paiement Vinted ≈ 6-9 jours après la vente.",
   "Ne jamais lister le dépôt des colis, la publication des annonces ou les réponses aux messages dans les tâches : c'est automatique pour Ali.",
   "Réponses courtes, directes, chiffrées, en français familier."
@@ -47,7 +47,7 @@ const safe = async (p, fallback) => { try { return await p; } catch { return fal
 async function loadContext(q, uid) {
   const since = new Date(Date.now() - 35 * 86400000).toISOString().slice(0, 10);
   const [bags, tx, bal, lots, sales, tasks, objs, ships, rules, journal, notes] = await Promise.all([
-    safe(q('/rest/v1/bags?select=id,brand,model,variant,condition,status,buy_price,target_price,listed_price,listed_platform,listed_at,sold_price,sold_at,payment_received,supplier,serial_number,created_at&order=created_at.desc&limit=200'), []),
+    safe(q('/rest/v1/bags?select=id,brand,model,variant,condition,status,buy_price,target_price,listed_price,listed_platform,listed_at,sold_price,sold_at,payment_received,supplier,serial_number,created_at,order_ref,received,partner,unavailable,unavailable_reason&order=created_at.desc&limit=200'), []),
     safe(q('/rest/v1/transactions?select=id,type,description,amount,date,is_paid,installments,category&order=created_at.desc&limit=200'), []),
     safe(q(`/rest/v1/account_balance?select=balance&user_id=eq.${uid}`), []),
     safe(q('/rest/v1/padlock_lots?select=id,name,initial_qty,current_qty,buy_price_total,target_total'), []),
