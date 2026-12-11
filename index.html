@@ -831,6 +831,15 @@ body{overflow-x:hidden}
       <div class="page-head">
         <div><h1>Stats</h1><p class="sub">Bénéfices sacs + cadenas</p></div>
       </div>
+      <div class="tres-section" id="goalBox" style="display:none">
+        <div class="tres-section-head">
+          <div class="tres-section-title" id="goalTitle">Objectif du mois</div>
+          <div class="tres-section-total" id="goalPct">0 %</div>
+        </div>
+        <div style="display:flex;align-items:baseline;gap:8px;margin:4px 0 10px"><span id="goalDone" style="font-size:28px;font-weight:600;letter-spacing:-.02em">0 €</span><span id="goalOf" style="color:var(--text-subtle);font-size:14px">/ 0 €</span></div>
+        <div style="height:10px;border-radius:99px;background:color-mix(in srgb,var(--text) 10%,transparent);overflow:hidden;position:relative"><div id="goalBar" style="height:100%;width:0;border-radius:99px;background:var(--text);transition:width .6s"></div><div id="goalPlan" style="position:absolute;top:0;height:100%;background:color-mix(in srgb,var(--text) 22%,transparent)"></div></div>
+        <div id="goalRecap" style="margin-top:14px"></div>
+      </div>
       <div class="tres-grid" style="grid-template-columns:1fr 1fr 1fr">
         <div class="tres-card">
           <div class="tres-card-label">Bénef total estimé</div>
@@ -2019,6 +2028,44 @@ function renderTasks(){
 const EXTRA_BENEF={'2026-11':1100};
 // CA généré par ces ventes hors Kōdo
 const EXTRA_CA={'2026-11':2000};
+// Objectif de bénéfice réaliste par mois + marge de référence pour les sacs restants
+const MONTH_GOAL={'2026-12':4500};
+const BAG_MARGIN=0.48;
+function renderGoal(byMonth){
+  const box=el('goalBox');if(!box)return;
+  const now=new Date(),k=now.toISOString().slice(0,7),goal=MONTH_GOAL[k];
+  if(!goal){box.style.display='none';return}
+  box.style.display='';
+  const done=(byMonth[k]?byMonth[k].benef:0)+(EXTRA_BENEF[k]||0);
+  const rest=Math.max(0,goal-done);
+  const lastDay=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
+  const daysLeft=lastDay-now.getDate()+1;
+  // Cadenas : bénef moyen par vente constaté
+  const pp=S.padlockSales.map(s=>{const l=S.padlockLots.find(x=>x.id===s.lot_id);if(!l||!l.initial_qty)return null;return ((s.sale_price||0)-l.buy_price_total/l.initial_qty)*shareOf(l)}).filter(x=>x!=null);
+  const padUnit=pp.length?pp.reduce((a,x)=>a+x,0)/pp.length:10;
+  const padCount=PAD_DAY_GOAL*daysLeft,padBenef=padCount*padUnit;
+  // Sacs restants à 48 % du coût (part partenaire déduite)
+  const stock=S.bags.filter(b=>b.status!=='sold');
+  const stockBenef=stock.reduce((a,b)=>a+(b.buy_price||0)*BAG_MARGIN*shareOf(b),0);
+  const bagUnit=stock.length?stockBenef/stock.length:130;
+  const needBags=Math.max(0,Math.ceil((rest-padBenef)/bagUnit));
+  const plan=done+padBenef+stockBenef;
+  const pct=Math.min(100,done/goal*100);
+  const weeks=Math.max(1,daysLeft/7);
+  el('goalTitle').textContent='Objectif '+now.toLocaleDateString('fr-FR',{month:'long'});
+  el('goalPct').textContent=Math.round(done/goal*100)+' %';
+  el('goalDone').textContent=fmt(done);
+  el('goalOf').textContent='/ '+fmt(goal);
+  el('goalBar').style.width=pct+'%';
+  const pl=el('goalPlan');pl.style.left=pct+'%';pl.style.width=Math.max(0,Math.min(100,plan/goal*100)-pct)+'%';
+  const row=(a,b,c='')=>`<div class="tres-row" style="pointer-events:none"><div class="tres-info"><div class="tres-desc">${a}</div>${c?`<div class="tres-meta">${c}</div>`:''}</div><div class="tres-amount">${b}</div></div>`;
+  el('goalRecap').innerHTML=rest<=0
+    ?row('Objectif atteint 🎉','+'+fmt(done-goal))
+    :row('Reste à faire',fmt(rest),daysLeft+' jour'+(daysLeft>1?'s':'')+' restants')
+    +row(`Cadenas : ${PAD_DAY_GOAL}/jour`,'≈ '+fmt(padBenef),`${padCount} cadenas × ≈ ${fmt(padUnit)}`)
+    +row(`Sacs : ${needBags} à vendre`,'≈ '+fmt(Math.max(0,rest-padBenef)),`≈ ${fmt(bagUnit)}/sac (48 % du coût) · ≈ ${(needBags/weeks).toFixed(1).replace('.',',')}/semaine · ${stock.length} en stock`)
+    +row('Si tout le stock part + cadenas',fmt(plan),plan>=goal?'objectif couvert':'il manque '+fmt(goal-plan));
+}
 function renderStats(){
   if(!el('statTotal'))return;
   // Sacs
@@ -2092,6 +2139,7 @@ function renderStats(){
     }).join('');
   }
   renderStatChart(months,byMonth);
+  try{renderGoal(byMonth)}catch(e){console.warn('goal',e)}
 }
 function renderStatChart(months0,byMonth){
   const c=el('statChart');if(!c)return;
