@@ -851,7 +851,7 @@ body{overflow-x:hidden}
 
       <div class="tres-section">
         <div class="tres-section-head">
-          <div class="tres-section-title">Bénef encaissé par mois</div>
+          <div class="tres-section-title">CA &amp; bénef encaissés par mois</div>
           <div class="tres-section-total" id="statAvgMonth">Moy. 0 €/mois</div>
         </div>
         <canvas id="statChart" style="width:100%;height:220px;display:block"></canvas>
@@ -2017,6 +2017,8 @@ function renderTasks(){
 /* ============ STATS ============ */
 // Bénéfices réalisés hors Kōdo (affichés en grisé, non inclus dans les totaux)
 const EXTRA_BENEF={'2026-11':1100};
+// CA généré par ces ventes hors Kōdo
+const EXTRA_CA={'2026-11':2000};
 function renderStats(){
   if(!el('statTotal'))return;
   // Sacs
@@ -2068,8 +2070,8 @@ function renderStats(){
   el('statPadlocksMargin').textContent=padMargins.length?padAvgMargin+' %':'—';
   // Grouper par mois
   const byMonth={};
-  bagsSold.forEach(b=>{if(!b.sold_at)return;const k=b.sold_at.slice(0,7);const benef=((b.sold_price||0)-(b.buy_price||0))*shareOf(b);if(!byMonth[k])byMonth[k]={benef:0,count:0};byMonth[k].benef+=benef;byMonth[k].count++});
-  S.padlockSales.forEach(s=>{if(!s.sale_date)return;const k=s.sale_date.slice(0,7);const lot=S.padlockLots.find(l=>l.id===s.lot_id);const uc=lot&&lot.initial_qty?lot.buy_price_total/lot.initial_qty:0;const benef=((s.sale_price||0)-uc)*shareOf(lot);if(!byMonth[k])byMonth[k]={benef:0,count:0};byMonth[k].benef+=benef;byMonth[k].count++});
+  bagsSold.forEach(b=>{if(!b.sold_at)return;const k=b.sold_at.slice(0,7);const benef=((b.sold_price||0)-(b.buy_price||0))*shareOf(b);if(!byMonth[k])byMonth[k]={benef:0,ca:0,count:0};byMonth[k].benef+=benef;byMonth[k].ca+=(b.sold_price||0);byMonth[k].count++});
+  S.padlockSales.forEach(s=>{if(!s.sale_date)return;const k=s.sale_date.slice(0,7);const lot=S.padlockLots.find(l=>l.id===s.lot_id);const uc=lot&&lot.initial_qty?lot.buy_price_total/lot.initial_qty:0;const benef=((s.sale_price||0)-uc)*shareOf(lot);if(!byMonth[k])byMonth[k]={benef:0,ca:0,count:0};byMonth[k].benef+=benef;byMonth[k].ca+=(s.sale_price||0);byMonth[k].count++});
   const months=Object.keys(byMonth).sort();
   // Moyenne
   const actMonths=new Set([...months,...Object.keys(EXTRA_BENEF)]);
@@ -2084,9 +2086,9 @@ function renderStats(){
     el('statMonths').innerHTML=months.slice().reverse().map(k=>{
       const d=new Date(k+'-01');
       const label=d.toLocaleDateString('fr-FR',{month:'long',year:'numeric'}).replace(/^./,c=>c.toUpperCase());
-      const ex=EXTRA_BENEF[k]||0;
+      const ex=EXTRA_BENEF[k]||0,exCa=EXTRA_CA[k]||0;
       const exHtml=ex?`<div style="font-size:12px;color:var(--text-subtle);text-align:right;margin-top:2px">dont ${fmt2(ex)} hors Kōdo</div>`:'';
-      return `<div class="tres-row"><div class="tres-info"><div class="tres-desc">${label}</div><div class="tres-meta">${byMonth[k].count} vente${byMonth[k].count>1?'s':''}</div></div><div style="pointer-events:none"><div class="tres-amount pos">+${fmt2(byMonth[k].benef+ex)}</div>${exHtml}</div></div>`;
+      return `<div class="tres-row"><div class="tres-info"><div class="tres-desc">${label}</div><div class="tres-meta">${byMonth[k].count} vente${byMonth[k].count>1?'s':''} · CA ${fmt2(byMonth[k].ca+exCa)}</div></div><div style="pointer-events:none"><div class="tres-amount pos">+${fmt2(byMonth[k].benef+ex)}</div>${exHtml}</div></div>`;
     }).join('');
   }
   renderStatChart(months,byMonth);
@@ -2106,25 +2108,38 @@ function renderStatChart(months0,byMonth){
   while(months.length>12)months.shift();
   const values=months.map(m=>byMonth[m]?byMonth[m].benef:0);
   const extras=months.map(m=>EXTRA_BENEF[m]||0);
-  const max=Math.max(...values.map((v,i)=>v+extras[i]),100);
-  const slot=Math.min(150,(w-40)/months.length),barW=Math.min(72,slot*0.55);
-  const baseY=h-34,H=baseY-34;
+  const cas=months.map(m=>byMonth[m]?byMonth[m].ca:0);
+  const exCas=months.map(m=>EXTRA_CA[m]||0);
+  const max=Math.max(...cas.map((v,i)=>v+exCas[i]),...values.map((v,i)=>v+extras[i]),100);
+  const slot=Math.min(190,(w-40)/months.length),barW=Math.min(54,slot*0.36),gap=6;
+  const baseY=h-34,H=baseY-40;
+  const MONO='ui-monospace,SF Mono,Menlo,monospace';
   ctx.textAlign='center';
-  months.forEach((m,i)=>{
-    const x=20+i*slot+(slot-barW)/2,cx=x+barW/2;
-    const bh=Math.max(values[i]>0?3:0,(values[i]/max)*H),eh=(extras[i]/max)*H;
+  // légende
+  ctx.textAlign='left';ctx.font='10px '+MONO;
+  ctx.fillStyle=ink;ctx.globalAlpha=.25;ctx.fillRect(w-150,6,9,9);ctx.globalAlpha=.85;ctx.fillRect(w-80,6,9,9);ctx.globalAlpha=1;
+  ctx.fillStyle=muted;ctx.fillText('CA',w-137,14);ctx.fillText('Bénef',w-67,14);
+  ctx.textAlign='center';
+  const bar=(x,val,ex,alpha,isCur)=>{
+    const cx=x+barW/2;
+    const bh=Math.max(val>0?3:0,(val/max)*H),eh=(ex/max)*H;
     const r=Math.min(8,barW/3);
     const rr=(y,hh,top)=>{ctx.beginPath();if(top){ctx.moveTo(x,y+hh);ctx.lineTo(x,y+r);ctx.quadraticCurveTo(x,y,x+r,y);ctx.lineTo(x+barW-r,y);ctx.quadraticCurveTo(x+barW,y,x+barW,y+r);ctx.lineTo(x+barW,y+hh)}else{ctx.rect(x,y,barW,hh)}ctx.closePath();ctx.fill()};
-    ctx.fillStyle=ink;ctx.globalAlpha=m===curKey?.35:.85;
+    ctx.fillStyle=ink;ctx.globalAlpha=alpha*(isCur?.45:1);
     if(bh)rr(baseY-bh,bh,!eh);
     ctx.globalAlpha=1;
     if(eh){ctx.fillStyle=sub;ctx.globalAlpha=.55;rr(baseY-bh-eh,eh-2,true);ctx.globalAlpha=1;
-      ctx.fillStyle=ink;ctx.font='10px ui-monospace,SF Mono,Menlo,monospace';ctx.fillText('+'+Math.round(extras[i]).toLocaleString('fr-FR'),cx,baseY-bh-eh/2+4)}
-    const tot=values[i]+extras[i];
-    ctx.fillStyle=ink;ctx.font='600 11px ui-monospace,SF Mono,Menlo,monospace';
+      if(eh>16){ctx.fillStyle=ink;ctx.font='10px '+MONO;ctx.fillText('+'+Math.round(ex).toLocaleString('fr-FR'),cx,baseY-bh-eh/2+4)}}
+    const tot=val+ex;
+    ctx.fillStyle=ink;ctx.font='600 11px '+MONO;
     if(tot)ctx.fillText(Math.round(tot).toLocaleString('fr-FR')+' €',cx,baseY-bh-eh-8);
-    ctx.fillStyle=m===curKey?blue:muted;ctx.font='11px ui-monospace,SF Mono,Menlo,monospace';
-    ctx.fillText(new Date(m+'-01').toLocaleDateString('fr-FR',{month:'short'}).replace('.','')+(m===curKey?' · en cours':''),cx,baseY+18);
+  };
+  months.forEach((m,i)=>{
+    const x0=20+i*slot+(slot-(barW*2+gap))/2,isCur=m===curKey;
+    bar(x0,cas[i],exCas[i],.25,isCur);
+    bar(x0+barW+gap,values[i],extras[i],.85,isCur);
+    ctx.fillStyle=isCur?blue:muted;ctx.font='11px '+MONO;
+    ctx.fillText(new Date(m+'-01').toLocaleDateString('fr-FR',{month:'short'}).replace('.','')+(isCur?' · en cours':''),x0+barW+gap/2,baseY+18);
   });
 }
 
