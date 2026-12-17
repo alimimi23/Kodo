@@ -1181,6 +1181,18 @@ body[data-mode="ecom"] .m-luxe,body[data-mode="global"] .m-luxe{display:none!imp
   </div>
 </div>
 
+<div class="overlay" id="modalEc">
+  <div class="modal" style="position:relative;max-width:400px">
+    <button class="close-x" data-close="modalEc">✕</button>
+    <h2>Cotation Easy Cash</h2>
+    <p style="font-size:12px;color:var(--text-subtle);margin:-6px 0 14px">Simple étiquette : le statut du sac (stock / listé) ne change pas.</p>
+    <div class="fg-row"><div><label>Cote (€)</label><input type="number" id="ecQuote" step="1"/></div><div><label>Valable jusqu'au</label><input type="date" id="ecUntil"/></div></div>
+    <div class="fg"><label>Étape</label><select id="ecStatus"><option value="quoted">Coté (pas encore déposé)</option><option value="deposited">Déposé / envoyé chez Easy Cash</option></select></div>
+    <p id="ecMarginInfo" style="font-size:13px;color:var(--text-muted);margin:4px 0 0"></p>
+    <div class="modal-actions"><button class="btn-ghost" id="ecRemove" style="margin-right:auto;color:var(--red)">Retirer</button><button class="btn-ghost" data-close="modalEc">Annuler</button><button class="btn-chrome" id="ecSave">Enregistrer</button></div>
+  </div>
+</div>
+
 <div class="overlay" id="modalActions">
   <div class="modal" style="position:relative;max-width:460px">
     <button class="close-x" data-close="modalActions">✕</button>
@@ -1190,6 +1202,7 @@ body[data-mode="ecom"] .m-luxe,body[data-mode="global"] .m-luxe{display:none!imp
       <button class="action-btn" data-act="listed"><span class="ab-label">Marquer listé</span><span class="ab-desc">Plateforme + prix</span></button>
       <button class="action-btn" data-act="sold"><span class="ab-label">Marquer vendu</span><span class="ab-desc">Prix final TTC</span></button>
       <button class="action-btn" data-act="unavail" id="actUnavail"><span class="ab-label" id="actUnavailLabel">Indisponible</span><span class="ab-desc" id="actUnavailDesc">Réparation, nettoyage…</span></button>
+      <button class="action-btn" data-act="ec" id="actEc"><span class="ab-label">Cotation Easy Cash</span><span class="ab-desc" id="actEcDesc">Cote, dépôt</span></button>
       <button class="action-btn" data-act="edit"><span class="ab-label">Éditer les infos</span><span class="ab-desc">Modifier la fiche</span></button>
       <button class="action-btn" data-act="delete" style="border-color:rgba(255,107,107,0.3)"><span class="ab-label" style="color:var(--red)">Supprimer</span><span class="ab-desc">Suppression définitive</span></button>
     </div>
@@ -1707,6 +1720,8 @@ window.openActions=(id)=>{
   el('modalActionsTitle').textContent=b.brand+' · '+b.model;
   el('modalActionsStatus').textContent=(b.status==='stock'?'En stock':b.status==='listed'?'Listé':'Vendu')+(b.unavailable?' · indisponible'+(b.unavailable_reason?' ('+b.unavailable_reason+')':''):'');
   el('actUnavail').style.display=b.status==='sold'?'none':'';
+  el('actEc').style.display=b.status==='sold'?'none':'';
+  el('actEcDesc').textContent=b.easycash_quote?(b.easycash_status==='deposited'?'Déposé':'Coté')+' · '+Math.round(b.easycash_quote)+' €':'Cote, dépôt';
   el('actUnavailLabel').textContent=b.unavailable?'Remettre disponible':'Indisponible';
   el('actUnavailDesc').textContent=b.unavailable?'Retour de réparation':'Réparation, nettoyage…';
   openModal('modalActions');
@@ -1716,11 +1731,17 @@ document.querySelectorAll('[data-act]').forEach(btn=>btn.onclick=()=>{
   closeModal('modalActions');
   if((act==='listed'||act==='sold')&&b.unavailable){toast('Sac indisponible ('+(b.unavailable_reason||'réparation')+') · remets-le disponible d\'abord');return}
   if(act==='unavail'){setUnavailable(b,!b.unavailable);return}
+  if(act==='ec'){el('ecQuote').value=b.easycash_quote||'';el('ecUntil').value=b.easycash_until||'';el('ecStatus').value=b.easycash_status||'quoted';ecMarginInfo();openModal('modalEc');return}
   if(act==='listed'){el('listPrice').value=b.target_price||'';el('listDate').value=b.listed_at?b.listed_at.slice(0,10):toISODate(new Date());openModal('modalListed')}
   else if(act==='sold'){el('soldPrice').value=b.listed_price||b.target_price||'';openModal('modalSold')}
   else if(act==='edit'){openBagModal(b)}
   else if(act==='delete'){confirmDialog('Supprimer le sac','Cette action est définitive.',async()=>{const {error}=await sb.from('bags').delete().eq('id',S.currentBagId);if(error){toast('Erreur: '+error.message);return}S.bags=S.bags.filter(x=>x.id!==S.currentBagId);renderStock();toast('Sac supprimé')})}
 });
+function ecMarginInfo(){const b=S.bags.find(x=>x.id===S.currentBagId);const q=parseFloat(el('ecQuote').value);el('ecMarginInfo').textContent=b&&q>0?`Bénéfice si vendu : ${(q-(b.buy_price||0))>=0?'+':''}${fmt((q-(b.buy_price||0))*shareOf(b))}${b.partner?' (ta part)':''}`:''}
+el('ecQuote').addEventListener('input',ecMarginInfo);
+async function ecUpdate(upd,msg){const b=S.bags.find(x=>x.id===S.currentBagId);const {error}=await sb.from('bags').update(upd).eq('id',b.id);if(error){toast('Erreur: '+error.message);return}Object.assign(b,upd);closeModal('modalEc');renderStock();try{renderStats()}catch(_){}toast(msg)}
+el('ecSave').onclick=()=>{const q=parseFloat(el('ecQuote').value);if(!(q>0)){toast('Indique la cote');return}ecUpdate({easycash_quote:q,easycash_until:el('ecUntil').value||null,easycash_status:el('ecStatus').value},'Cotation enregistrée')};
+el('ecRemove').onclick=()=>ecUpdate({easycash_quote:null,easycash_until:null,easycash_status:null},'Cotation retirée');
 el('confirmListed').onclick=async()=>{
   const b=S.bags.find(x=>x.id===S.currentBagId);
   const dateVal=el('listDate').value;
@@ -2236,7 +2257,7 @@ function renderGoal(byMonth){
     +row(`Sacs : ${needBags} à vendre`,'≈ '+fmt(Math.max(0,rest-padBenef)),`≈ ${fmt(bagUnit)}/sac (48 % du coût) · ≈ ${(needBags/weeks).toFixed(1).replace('.',',')}/semaine · ${stock.length} en stock`)
     +row('Si tout le stock part + cadenas',fmt(plan),plan>=goal?'objectif couvert':'il manque '+fmt(goal-plan));
 }
-function renderEcBox(){const box=el('ecBox');if(!box)return;const l=S.bags.filter(b=>b.status!=='sold'&&b.easycash_quote);if(!l.length){box.style.display='none';return}box.style.display='block';const today=toISODate(new Date());let cash=0,mar=0;el('ecList').innerHTML=l.sort((a,b)=>(a.easycash_until||'9').localeCompare(b.easycash_until||'9')).map(b=>{const m=(b.easycash_quote-(b.buy_price||0))*shareOf(b);cash+=b.easycash_quote;mar+=m;const exp=b.easycash_until&&b.easycash_until<today;return `<div class="tres-row"><div class="tres-info"><div class="tres-desc">${esc(b.model)} <span style="color:var(--text-subtle)">${esc(b.variant||'')}</span></div><div class="tres-meta">acheté ${fmt(b.buy_price||0)}${b.partner?' · partenaire':''}${b.easycash_until?` · ${exp?'expirée le':'jusqu\'au'} ${frDate(b.easycash_until)}`:''}</div></div><div style="text-align:right"><div class="tres-amount">${fmt(b.easycash_quote)}</div><div class="tres-meta" style="color:${m>=0?'var(--status-listed)':'var(--red)'}">${m>=0?'+':''}${fmt(m)}</div></div></div>`}).join('');el('ecTotal').textContent=`${fmt(cash)} cash · +${fmt(mar)}`}
+function renderEcBox(){const box=el('ecBox');if(!box)return;const l=S.bags.filter(b=>b.status!=='sold'&&b.easycash_quote);if(!l.length){box.style.display='none';return}box.style.display='block';const today=toISODate(new Date());let cash=0,mar=0;el('ecList').innerHTML=l.sort((a,b)=>(a.easycash_until||'9').localeCompare(b.easycash_until||'9')).map(b=>{const m=(b.easycash_quote-(b.buy_price||0))*shareOf(b);cash+=b.easycash_quote;mar+=m;const exp=b.easycash_until&&b.easycash_until<today;return `<div class="tres-row"><div class="tres-info"><div class="tres-desc">${esc(b.model)} <span style="color:var(--text-subtle)">${esc(b.variant||'')}</span></div><div class="tres-meta">${b.easycash_status==='deposited'?'<b>déposé</b> · ':'coté · '}acheté ${fmt(b.buy_price||0)}${b.partner?' · partenaire':''}${b.easycash_until?` · ${exp?'expirée le':'jusqu\'au'} ${frDate(b.easycash_until)}`:''}</div></div><div style="text-align:right"><div class="tres-amount">${fmt(b.easycash_quote)}</div><div class="tres-meta" style="color:${m>=0?'var(--status-listed)':'var(--red)'}">${m>=0?'+':''}${fmt(m)}</div></div></div>`}).join('');el('ecTotal').textContent=`${fmt(cash)} cash · +${fmt(mar)}`}
 function renderStats(){
   if(!el('statTotal'))return;
   try{renderEcBox()}catch(e){console.error(e)}
@@ -3022,7 +3043,7 @@ async function shipCreate(){const name=prompt('Nom du colis (ex : Commande 2 · 
   const {data,error}=await sb.from('shipments').insert([{name,bags,steps}]).select().single();if(error){toast('Erreur: '+error.message);return}S.shipments.unshift(data);renderShipments();renderHeads()}
 
 /* nouvelle carte sac */
-function ecPill(b){if(!b.easycash_quote||b.status==='sold')return '';const m=b.easycash_quote-(b.buy_price||0);const exp=b.easycash_until&&b.easycash_until<toISODate(new Date());return `<span class="pill" title="Cote Easy Cash${b.easycash_until?' jusqu\'au '+frDate(b.easycash_until):''}" style="background:${exp?'rgba(255,149,0,.13)':'rgba(48,181,103,.13)'};color:${exp?'#b86e00':'#1f8a4c'}">EC ${Math.round(b.easycash_quote)} € · ${m>=0?'+':''}${Math.round(m*(b.partner?PARTNER_SHARE:1))}${exp?' · expirée':''}</span>`}
+function ecPill(b){if(!b.easycash_quote||b.status==='sold')return '';const m=b.easycash_quote-(b.buy_price||0);const dep=b.easycash_status==='deposited';const exp=!dep&&b.easycash_until&&b.easycash_until<toISODate(new Date());const bg=dep?'rgba(10,132,255,.13)':exp?'rgba(255,149,0,.13)':'rgba(48,181,103,.13)',fg=dep?'#0a6fd6':exp?'#b86e00':'#1f8a4c';return `<span class="pill" title="Cotation Easy Cash${b.easycash_until?' · jusqu\'au '+frDate(b.easycash_until):''}" style="background:${bg};color:${fg}">EC ${dep?'déposé':'coté'} ${Math.round(b.easycash_quote)} € · ${m>=0?'+':''}${Math.round(m*(b.partner?PARTNER_SHARE:1))}${exp?' · expirée':''}</span>`}
 function bagCardHtml(b){
   const k=b.status==='sold'?['sold','Vendu']:b.status==='listed'?['onl','En ligne · J'+daysSince(b.listed_at||b.created_at)]:['todo','En stock'];
   const price=b.status==='sold'?b.sold_price:(b.listed_price||b.target_price);const m=price&&b.buy_price?price-b.buy_price:null;
