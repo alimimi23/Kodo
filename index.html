@@ -862,6 +862,11 @@ body[data-mode="ecom"] .m-luxe,body[data-mode="global"] .m-luxe{display:none!imp
             <div><label>Port (€/kg)</label><input type="number" id="aucEkg" value="14" step="0.5"/></div>
             <div><label>Déclaré (%)</label><input type="number" id="aucDecl" value="50" step="5"/></div>
           </div>
+          <div class="fg-row" style="grid-template-columns:1.3fr 1fr 1fr">
+            <div><label>Modèle (cote connue)</label><select id="aucEcModel"><option value="">—</option></select></div>
+            <div><label>Cote Easy Cash (€)</label><input type="number" id="aucEc" placeholder="ex. 530" step="1"/></div>
+            <div><label>Marge mini (€)</label><input type="number" id="aucEcMin" value="80" step="5"/></div>
+          </div>
         </div>
 
         <div class="tres-card" style="padding:28px">
@@ -878,6 +883,7 @@ body[data-mode="ecom"] .m-luxe,body[data-mode="global"] .m-luxe{display:none!imp
             <span style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;opacity:0.7">Coût total du sac</span>
             <strong id="aucTotal" style="font-size:28px;font-weight:700;letter-spacing:-0.025em">— €</strong>
           </div>
+          <div id="aucEcBox" style="display:none;margin-top:12px;border-radius:12px;padding:14px 18px;border:1px solid var(--border);font-size:13.5px;line-height:1.6"></div>
           <p style="font-size:11.5px;color:var(--text-subtle);margin-top:14px;line-height:1.5">Sous 12 500 ¥, 500 ¥ fixes s'ajoutent. TVA = 20 % × (valeur déclarée + port). Droits de douane et frais DHL non inclus.</p>
         </div>
       </div>
@@ -896,6 +902,10 @@ body[data-mode="ecom"] .m-luxe,body[data-mode="global"] .m-luxe{display:none!imp
         <div style="display:flex;align-items:baseline;gap:8px;margin:4px 0 10px"><span id="goalDone" style="font-size:28px;font-weight:600;letter-spacing:-.02em">0 €</span><span id="goalOf" style="color:var(--text-subtle);font-size:14px">/ 0 €</span></div>
         <div style="height:10px;border-radius:99px;background:color-mix(in srgb,var(--text) 10%,transparent);overflow:hidden;position:relative"><div id="goalBar" style="height:100%;width:0;border-radius:99px;background:var(--text);transition:width .6s"></div><div id="goalPlan" style="position:absolute;top:0;height:100%;background:color-mix(in srgb,var(--text) 22%,transparent)"></div></div>
         <div id="goalRecap" style="margin-top:14px"></div>
+      </div>
+      <div class="tres-section" id="ecBox" style="display:none">
+        <div class="tres-section-head"><div class="tres-section-title">Sortie Easy Cash (cotes connues)</div><div class="tres-section-total" id="ecTotal">—</div></div>
+        <div id="ecList"></div>
       </div>
       <div class="tres-grid" style="grid-template-columns:1fr 1fr 1fr">
         <div class="tres-card">
@@ -1159,6 +1169,7 @@ body[data-mode="ecom"] .m-luxe,body[data-mode="global"] .m-luxe{display:none!imp
     <div class="fg-row"><div><label>Variante / Couleur</label><input id="bagVariant" list="colorDatalist" autocomplete="off"/></div><div><label>N° série / Date code</label><input id="bagSerial"/></div></div>
     <div class="fg-row"><div><label>Dimensions</label><input id="bagDims"/></div><div><label>État</label><select id="bagCondition"><option>Neuf</option><option>TBE</option><option>BE</option><option>Correct</option></select></div></div>
     <div class="fg-row"><div><label>Prix d'achat (€)</label><input type="number" id="bagBuyPrice" step="0.01"/></div><div><label>Prix de vente visé (€)</label><input type="number" id="bagTargetPrice" step="0.01"/></div></div>
+    <div class="fg-row"><div><label>Cote Easy Cash (€)</label><input type="number" id="bagEcQuote" step="1" placeholder="ex. 529"/></div><div><label>Cote valable jusqu'au</label><input type="date" id="bagEcUntil"/></div></div>
     <div class="fg-row"><div><label>Commande (n° ou date)</label><input id="bagOrder" list="orderDatalist" autocomplete="off" placeholder="Ex : Aucnet 897"/></div>
       <div style="display:flex;flex-direction:column;justify-content:flex-end;gap:8px;padding-bottom:4px">
         <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;margin:0"><input type="checkbox" id="bagReceived" style="width:auto;margin:0"/>Reçu (à la maison)</label>
@@ -1622,6 +1633,7 @@ function openBagModal(b){
   el('bagDims').value=b?.dimensions||'';el('bagCondition').value=b?.condition||'Neuf';
   el('bagBuyPrice').value=b?.buy_price||'';el('bagTargetPrice').value=b?.target_price||'';
   el('bagSupplier').value=b?.supplier||'';
+  el('bagEcQuote').value=b?.easycash_quote||'';el('bagEcUntil').value=b?.easycash_until||'';
   el('bagOrder').value=b?.order_ref||'';el('bagReceived').checked=b?b.received!==false:true;el('bagPartner').checked=!!b?.partner;
   fillOrderDatalist();
   populateDatalists();
@@ -1632,7 +1644,7 @@ el('bagSave').onclick=async()=>{
   const brand=el('bagBrand').value.trim(),model=el('bagModel').value.trim();
   if(!brand||!model){toast('Marque et modèle requis');return}
   const newTarget=parseFloat(el('bagTargetPrice').value)||null;
-  const data={brand,model,variant:el('bagVariant').value.trim()||null,serial_number:el('bagSerial').value.trim()||null,dimensions:el('bagDims').value.trim()||null,condition:el('bagCondition').value,buy_price:parseFloat(el('bagBuyPrice').value)||null,target_price:newTarget,supplier:el('bagSupplier').value||null,order_ref:el('bagOrder').value.trim()||null,received:el('bagReceived').checked,partner:el('bagPartner').checked};
+  const data={brand,model,variant:el('bagVariant').value.trim()||null,serial_number:el('bagSerial').value.trim()||null,dimensions:el('bagDims').value.trim()||null,condition:el('bagCondition').value,buy_price:parseFloat(el('bagBuyPrice').value)||null,target_price:newTarget,supplier:el('bagSupplier').value||null,order_ref:el('bagOrder').value.trim()||null,received:el('bagReceived').checked,partner:el('bagPartner').checked,easycash_quote:parseFloat(el('bagEcQuote').value)||null,easycash_until:el('bagEcUntil').value||null};
   const id=el('bagId').value;
   if(id){
     const existing=S.bags.find(b=>b.id===id);
@@ -2222,8 +2234,10 @@ function renderGoal(byMonth){
     +row(`Sacs : ${needBags} à vendre`,'≈ '+fmt(Math.max(0,rest-padBenef)),`≈ ${fmt(bagUnit)}/sac (48 % du coût) · ≈ ${(needBags/weeks).toFixed(1).replace('.',',')}/semaine · ${stock.length} en stock`)
     +row('Si tout le stock part + cadenas',fmt(plan),plan>=goal?'objectif couvert':'il manque '+fmt(goal-plan));
 }
+function renderEcBox(){const box=el('ecBox');if(!box)return;const l=S.bags.filter(b=>b.status!=='sold'&&b.easycash_quote);if(!l.length){box.style.display='none';return}box.style.display='block';const today=toISODate(new Date());let cash=0,mar=0;el('ecList').innerHTML=l.sort((a,b)=>(a.easycash_until||'9').localeCompare(b.easycash_until||'9')).map(b=>{const m=(b.easycash_quote-(b.buy_price||0))*shareOf(b);cash+=b.easycash_quote;mar+=m;const exp=b.easycash_until&&b.easycash_until<today;return `<div class="tres-row"><div class="tres-info"><div class="tres-desc">${esc(b.model)} <span style="color:var(--text-subtle)">${esc(b.variant||'')}</span></div><div class="tres-meta">acheté ${fmt(b.buy_price||0)}${b.partner?' · partenaire':''}${b.easycash_until?` · ${exp?'expirée le':'jusqu\'au'} ${frDate(b.easycash_until)}`:''}</div></div><div style="text-align:right"><div class="tres-amount">${fmt(b.easycash_quote)}</div><div class="tres-meta" style="color:${m>=0?'var(--status-listed)':'var(--red)'}">${m>=0?'+':''}${fmt(m)}</div></div></div>`}).join('');el('ecTotal').textContent=`${fmt(cash)} cash · +${fmt(mar)}`}
 function renderStats(){
   if(!el('statTotal'))return;
+  try{renderEcBox()}catch(e){console.error(e)}
   // Sacs
   const bagsSold=S.bags.filter(b=>b.status==='sold');
   const bagsStock=S.bags.filter(b=>b.status!=='sold');
@@ -2640,7 +2654,19 @@ function calcAucnet(){
   el('aucL6').textContent='TVA 20 % (déclaré '+Math.round(valDecl)+' €)';
   el('aucV6').textContent=fmtE2(tva);
   el('aucTotal').textContent=fmtE2(sac+ship+tva);
+  aucEcRender(sac+ship+tva,taux,kg,ekg,decl);
 }
+function aucCost(p,taux,kg,ekg,decl){const a=p*1.144+(p<12500?500:0);const f=(aucPaypal?a*1.03*1.04:a*1.03);return f/taux+kg*ekg+0.2*((p/taux)*decl/100+kg*ekg)}
+function aucEcRender(total,taux,kg,ekg,decl){
+  const box=el('aucEcBox');if(!box)return;const ec=parseFloat(el('aucEc').value),min=parseFloat(el('aucEcMin').value)||0;
+  try{localStorage.setItem('aucEcMin',el('aucEcMin').value)}catch(_){}
+  if(!(ec>0)){box.style.display='none';return}
+  const m=ec-total;let lo=0,hi=300000;for(let i=0;i<40;i++){const mid=(lo+hi)/2;if(aucCost(mid,taux,kg,ekg,decl)<=ec-min)lo=mid;else hi=mid}
+  const maxY=Math.floor(lo/500)*500;const ok=m>=min;
+  box.style.display='block';box.style.background=ok?'rgba(48,181,103,.10)':'rgba(255,59,48,.08)';
+  box.innerHTML=`<b>Marge garantie Easy Cash : ${m>=0?'+':''}${fmtE2(m)}</b> ${ok?'✓':'✗'}<br><span style="color:var(--text-muted)">Enchère max pour garder ${fmt(min)} de marge : <b>${maxY>0?maxY.toLocaleString('fr-FR')+' ¥':'—'}</b></span>`;
+}
+function aucEcFillModels(){const s=el('aucEcModel');if(!s)return;const q={};S.bags.filter(b=>b.easycash_quote).sort((a,b)=>(a.created_at||'').localeCompare(b.created_at||'')).forEach(b=>{q[[b.model,b.variant].filter(Boolean).join(' · ')]=b.easycash_quote});const cur=s.value;s.innerHTML='<option value="">—</option>'+Object.entries(q).map(([k,v])=>`<option value="${v}">${esc(k)} · ${Math.round(v)} €</option>`).join('');s.value=cur}
 function setAucPay(isPP){
   aucPaypal=isPP;
   try{localStorage.setItem('aucPay',isPP?'pp':'wise')}catch(_){}
@@ -2657,7 +2683,9 @@ let _calcInit=false;
 function initCalculs(){
   if(_calcInit)return;_calcInit=true;
   ['aucTaux','aucKg','aucEkg','aucDecl'].forEach(k=>{try{const v=localStorage.getItem(k);if(v!==null)el(k).value=v}catch(_){}});
-  ['aucPrix','aucTaux','aucKg','aucEkg','aucDecl'].forEach(k=>el(k).addEventListener('input',calcAucnet));
+  ['aucPrix','aucTaux','aucKg','aucEkg','aucDecl','aucEc','aucEcMin'].forEach(k=>el(k).addEventListener('input',calcAucnet));
+  try{const v=localStorage.getItem('aucEcMin');if(v)el('aucEcMin').value=v}catch(_){}
+  aucEcFillModels();el('aucEcModel').onchange=()=>{if(el('aucEcModel').value)el('aucEc').value=el('aucEcModel').value;calcAucnet()};
   document.querySelectorAll('.pay-seg').forEach(b=>b.onclick=()=>setAucPay(b.dataset.pay==='paypal'));
   setAucPay(aucPaypal);
 }
@@ -2992,12 +3020,13 @@ async function shipCreate(){const name=prompt('Nom du colis (ex : Commande 2 · 
   const {data,error}=await sb.from('shipments').insert([{name,bags,steps}]).select().single();if(error){toast('Erreur: '+error.message);return}S.shipments.unshift(data);renderShipments();renderHeads()}
 
 /* nouvelle carte sac */
+function ecPill(b){if(!b.easycash_quote||b.status==='sold')return '';const m=b.easycash_quote-(b.buy_price||0);const exp=b.easycash_until&&b.easycash_until<toISODate(new Date());return `<span class="pill" title="Cote Easy Cash${b.easycash_until?' jusqu\'au '+frDate(b.easycash_until):''}" style="background:${exp?'rgba(255,149,0,.13)':'rgba(48,181,103,.13)'};color:${exp?'#b86e00':'#1f8a4c'}">EC ${Math.round(b.easycash_quote)} € · ${m>=0?'+':''}${Math.round(m*(b.partner?PARTNER_SHARE:1))}${exp?' · expirée':''}</span>`}
 function bagCardHtml(b){
   const k=b.status==='sold'?['sold','Vendu']:b.status==='listed'?['onl','En ligne · J'+daysSince(b.listed_at||b.created_at)]:['todo','En stock'];
   const price=b.status==='sold'?b.sold_price:(b.listed_price||b.target_price);const m=price&&b.buy_price?price-b.buy_price:null;
   const num=String(S.bags.indexOf(b)+1).padStart(3,'0');
   const boxes=b.status==='sold'?[[Math.round(b.sold_price||0),'vendu €'],[b.sold_at?frDate(b.sold_at):'—','le'],[b.payment_received?'oui':'non','payé']]:[[daysSince(b.listed_at||b.created_at),'jours'],[b.buy_price&&price?Math.round((price-b.buy_price)/b.buy_price*100)+'%':'—','marge'],[esc(b.condition||'—'),'état']];
-  return `<div class="bagc glass ${b.status==='sold'?'sold':''}" onclick="openActions('${b.id}')"><div class="bt"><span class="st ${k[0]}">${k[1]}</span>${b.listing_desc?`<button class="desc-badge" onclick="event.stopPropagation();showDesc('${b.id}')">Desc ✓</button>`:`<span>N° ${num}</span>`}</div><div class="bn">${esc(b.model)}</div><div class="bv">${esc([b.brand,b.variant].filter(Boolean).join(' · '))}</div>${(b.partner||b.received===false||b.order_ref||b.unavailable)?`<div class="tags">${b.unavailable?`<span class="pill" style="background:rgba(255,59,48,.13);color:#c4271d">🔧 ${esc(b.unavailable_reason||'Indisponible')}</span>`:''}${b.received===false?'<span class="pill wait">En transit</span>':''}${b.partner?'<span class="pill pt">Partenaire</span>':''}${b.order_ref?`<span class="pill">${esc(b.order_ref)}</span>`:''}</div>`:''}<div class="bs">${boxes.map(([v,l])=>`<span><b>${v}</b>${l}</span>`).join('')}</div><div class="bf"><span>${b.buy_price?Math.round(b.buy_price)+' → ':''}<b>${price?Math.round(price)+' €':'—'}</b></span><span class="gr">${m!==null?(m>=0?'+':'')+Math.round(m):''}</span></div></div>`;
+  return `<div class="bagc glass ${b.status==='sold'?'sold':''}" onclick="openActions('${b.id}')"><div class="bt"><span class="st ${k[0]}">${k[1]}</span>${b.listing_desc?`<button class="desc-badge" onclick="event.stopPropagation();showDesc('${b.id}')">Desc ✓</button>`:`<span>N° ${num}</span>`}</div><div class="bn">${esc(b.model)}</div><div class="bv">${esc([b.brand,b.variant].filter(Boolean).join(' · '))}</div>${(b.partner||b.received===false||b.order_ref||b.unavailable||(b.easycash_quote&&b.status!=='sold'))?`<div class="tags">${b.unavailable?`<span class="pill" style="background:rgba(255,59,48,.13);color:#c4271d">🔧 ${esc(b.unavailable_reason||'Indisponible')}</span>`:''}${b.received===false?'<span class="pill wait">En transit</span>':''}${b.partner?'<span class="pill pt">Partenaire</span>':''}${ecPill(b)}${b.order_ref?`<span class="pill">${esc(b.order_ref)}</span>`:''}</div>`:''}<div class="bs">${boxes.map(([v,l])=>`<span><b>${v}</b>${l}</span>`).join('')}</div><div class="bf"><span>${b.buy_price?Math.round(b.buy_price)+' → ':''}<b>${price?Math.round(price)+' €':'—'}</b></span><span class="gr">${m!==null?(m>=0?'+':'')+Math.round(m):''}</span></div></div>`;
 }
 
 /* CEO (branché à /api/ceo à l'étape suivante) */
