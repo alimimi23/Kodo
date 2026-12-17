@@ -133,8 +133,9 @@ async function shopifyToken(shop) {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ client_id: process.env.SHOPIFY_CLIENT_ID, client_secret: process.env.SHOPIFY_CLIENT_SECRET, grant_type: 'client_credentials' })
   });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok || !j.access_token) throw new Error('Jeton Shopify refusé : ' + r.status);
+  const txt = await r.text();
+  let j = {}; try { j = JSON.parse(txt); } catch (_) {}
+  if (!r.ok || !j.access_token) throw new Error(`Jeton Shopify refusé (${shop}) : ${r.status} ${(j.error_description || j.error || txt || '').toString().slice(0, 200)}`);
   return j.access_token;
 }
 
