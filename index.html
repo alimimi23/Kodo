@@ -3142,12 +3142,14 @@ function ecoInRange(day,r){
 }
 
 function ecoProd(li){return E.products.find(p=>(li.product_id&&p.shopify_product_id===String(li.product_id))||(li.sku&&p.sku&&p.sku===li.sku))}
+function ecoGuessUnits(t){t=(t||'').toLowerCase();if(/trio|x ?3\b|3 ?x\b|lot de 3|pack de 3|3 pi/.test(t))return 3;if(/duo|x ?2\b|2 ?x\b|lot de 2|pack de 2|2 pi|deux/.test(t))return 2;return 1}
+function ecoUnits(p,li){const v=p&&p.variant_units&&li.variant_id?p.variant_units[li.variant_id]:null;return v!=null&&+v>0?+v:ecoGuessUnits(li.variant_title)}
 function ecoOrder(o,st){
   st=st||ecoSt();
   if(o.cancelled)return{rev:0,cogs:0,fees:0,profit:0,missing:false};
   const rev=Math.max(0,(+o.total||0)-(+o.refunded||0));
   let cogs=0,missing=false;
-  (o.line_items||[]).forEach(li=>{const p=ecoProd(li);if(!p||!(+p.unit_cost))missing=true;cogs+=(+li.quantity||0)*((p?+p.unit_cost||0:0)+(p?+p.shipping_cost||0:0))});
+  (o.line_items||[]).forEach(li=>{const p=ecoProd(li);if(!p||!(+p.unit_cost))missing=true;cogs+=(+li.quantity||0)*((p?+p.unit_cost||0:0)*ecoUnits(p,li)+(p?+p.shipping_cost||0:0))});
   if(rev<=0&&o.fulfillment_status!=='fulfilled')cogs=0;
   const fees=rev>0?rev*(+st.fee_pct||0)/100+(+st.fee_fixed||0):0;
   return{rev,cogs,fees,profit:rev-cogs-fees,missing};
@@ -3211,9 +3213,12 @@ function renderEcomOrders(){
 
 function renderEcomProducts(){
   const sold={};E.orders.forEach(o=>{if(o.cancelled)return;(o.line_items||[]).forEach(li=>{const p=ecoProd(li);if(p)sold[p.id]=(sold[p.id]||0)+(+li.quantity||0)})});
-  const head=`<div class="eco-prow" style="color:var(--text-subtle);font-size:11.5px"><div>Produit</div><div>Coût unité (€)</div><div>Envoi unité (€)</div><div class="hide-m">Vendus</div><div></div></div>`;
-  el('ecoProductsList').innerHTML=head+(E.products.map(p=>`<div class="eco-prow"><div><b>${esc(p.title)}</b>${p.sku?`<div class="m" style="color:var(--text-subtle);font-size:11.5px">${esc(p.sku)}</div>`:''}</div><div><input type="number" step="0.01" value="${+p.unit_cost||''}" placeholder="0" onchange="ecoSaveProduct('${p.id}','unit_cost',this.value)"></div><div><input type="number" step="0.01" value="${+p.shipping_cost||''}" placeholder="0" onchange="ecoSaveProduct('${p.id}','shipping_cost',this.value)"></div><div class="hide-m">${sold[p.id]||0}</div><div><button class="icon-btn" title="Supprimer" onclick="ecoDel('ecom_products','${p.id}')">✕</button></div></div>`).join('')||'<p style="color:var(--text-subtle);font-size:13px;padding:8px 0">Les produits apparaissent automatiquement à la première commande Shopify.</p>');
+  const head=`<div class="eco-prow" style="color:var(--text-subtle);font-size:11.5px"><div>Produit</div><div>Coût unité (€)</div><div>Envoi par commande (€)</div><div class="hide-m">Vendus</div><div></div></div>`;
+  const variants={};E.orders.forEach(o=>(o.line_items||[]).forEach(li=>{const p=ecoProd(li);if(!p||!li.variant_id)return;const k=p.id+'|'+li.variant_id;if(!variants[k])variants[k]={p,li,n:0};variants[k].n+=(+li.quantity||0);if(li.variant_title)variants[k].li=li}));
+  const vRows=p=>Object.values(variants).filter(v=>v.p.id===p.id).map(v=>`<div class="eco-prow" style="padding-left:16px;font-size:12.5px;color:var(--text-muted)"><div>↳ ${esc(v.li.variant_title||'Variante '+String(v.li.variant_id).slice(-4))} <span style="color:var(--text-subtle)">· ${fmt2(v.li.price)} · ${v.n} vendu${v.n>1?'s':''}</span></div><div style="grid-column:span 2;display:flex;align-items:center;gap:8px">Unités par article <input type="number" min="1" step="1" style="width:70px" value="${ecoUnits(p,v.li)}" onchange="ecoSaveUnits('${p.id}','${v.li.variant_id}',this.value)"></div><div class="hide-m"></div><div></div></div>`).join('');
+  el('ecoProductsList').innerHTML=head+(E.products.map(p=>`<div class="eco-prow"><div><b>${esc(p.title)}</b>${p.sku?`<div class="m" style="color:var(--text-subtle);font-size:11.5px">${esc(p.sku)}</div>`:''}</div><div><input type="number" step="0.01" value="${+p.unit_cost||''}" placeholder="0" onchange="ecoSaveProduct('${p.id}','unit_cost',this.value)"></div><div><input type="number" step="0.01" value="${+p.shipping_cost||''}" placeholder="0" onchange="ecoSaveProduct('${p.id}','shipping_cost',this.value)"></div><div class="hide-m">${sold[p.id]||0}</div><div><button class="icon-btn" title="Supprimer" onclick="ecoDel('ecom_products','${p.id}')">✕</button></div></div>${vRows(p)}`).join('')||'<p style="color:var(--text-subtle);font-size:13px;padding:8px 0">Les produits apparaissent automatiquement à la première commande Shopify.</p>');
 }
+async function ecoSaveUnits(pid,vid,val){const p=E.products.find(x=>x.id===pid);if(!p)return;const vu={...(p.variant_units||{}),[vid]:Math.max(1,parseInt(val)||1)};const {error}=await sb.from('ecom_products').update({variant_units:vu}).eq('id',pid);if(error){toast('Erreur : '+error.message);return}p.variant_units=vu;ecoRenderAll();toast('Unités enregistrées')}
 async function ecoSaveProduct(id,field,val){
   const {error}=await sb.from('ecom_products').update({[field]:parseFloat(val)||0}).eq('id',id);
   if(error){toast('Erreur : '+error.message);return}
