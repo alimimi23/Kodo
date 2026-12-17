@@ -1666,14 +1666,16 @@ function isHome(b){return !b.partner&&b.received!==false}
 function renderStock(){
   const home=S.bags.filter(isHome);
   const stats={all:0,stock:0,listed:0,sold:0};let value=0;
-  home.forEach(b=>{stats[b.status]++;if(b.status!=='sold'){stats.all++;value+=b.target_price||0}});
+  home.forEach(b=>{stats[b.status]++});
+  const allList=S.bags.filter(b=>b.received!==false&&b.status!=='sold');const nPart=allList.filter(b=>b.partner).length;
+  allList.forEach(b=>{stats.all++;value+=b.target_price||0});
   renderStockViews();
   el('cntAll').textContent=stats.all;el('cntStock').textContent=stats.stock;el('cntListed').textContent=stats.listed;el('cntSold').textContent=stats.sold;
-  el('stockSub').innerHTML=`<span>${stats.all}</span> pièces · valeur estimée <span>${fmt(value)}</span>`;
+  el('stockSub').innerHTML=`<span>${stats.all}</span> pièces${nPart?` dont ${nPart} partenaire${nPart>1?'s':''}`:''} · valeur estimée <span>${fmt(value)}</span>`;
   const brands=[...new Set(S.bags.map(b=>b.brand))].sort();
   const brandSel=el('filterBrand');const cur=brandSel.value;
   brandSel.innerHTML='<option value="">Toutes marques</option>'+brands.map(b=>`<option${cur===b?' selected':''}>${esc(b)}</option>`).join('');
-  let list=home.filter(b=>{
+  let list=(S.stockFilter==='all'?allList:home).filter(b=>{
     if(S.stockFilter==='all'&&b.status==='sold')return false;
     if(S.stockFilter!=='all'&&b.status!==S.stockFilter)return false;
     if(S.stockBrand&&b.brand!==S.stockBrand)return false;
