@@ -92,7 +92,7 @@ export function mapRestOrder(o) {
     line_items: (o.line_items || []).map(li => ({
       product_id: li.product_id ? String(li.product_id) : null,
       variant_id: li.variant_id ? String(li.variant_id) : null,
-      sku: li.sku || null, title: li.title, quantity: n(li.quantity), price: n(li.price)
+      sku: li.sku || null, title: li.title, variant_title: li.variant_title || null, quantity: n(li.quantity), price: n(li.price)
     })),
     synced_at: new Date().toISOString()
   };
@@ -119,7 +119,7 @@ function mapGqlOrder(o) {
     line_items: (o.lineItems?.nodes || []).map(li => ({
       product_id: li.product?.legacyResourceId ? String(li.product.legacyResourceId) : null,
       variant_id: li.variant?.legacyResourceId ? String(li.variant.legacyResourceId) : null,
-      sku: li.sku || null, title: li.title, quantity: n(li.quantity), price: m(li.originalUnitPriceSet)
+      sku: li.sku || null, title: li.title, variant_title: li.variantTitle || li.variant?.title || null, quantity: n(li.quantity), price: m(li.originalUnitPriceSet)
     })),
     synced_at: new Date().toISOString()
   };
@@ -139,7 +139,7 @@ async function shopifyToken(shop) {
   return j.access_token;
 }
 
-const ORDERS_Q = `query($q:String,$after:String){orders(first:100,after:$after,query:$q,sortKey:UPDATED_AT){pageInfo{hasNextPage endCursor}nodes{legacyResourceId name createdAt cancelledAt displayFinancialStatus displayFulfillmentStatus currencyCode totalPriceSet{shopMoney{amount}} subtotalPriceSet{shopMoney{amount}} totalShippingPriceSet{shopMoney{amount}} totalTaxSet{shopMoney{amount}} totalDiscountsSet{shopMoney{amount}} totalRefundedSet{shopMoney{amount}} lineItems(first:50){nodes{title sku quantity product{legacyResourceId} variant{legacyResourceId} originalUnitPriceSet{shopMoney{amount}}}}}}}`;
+const ORDERS_Q = `query($q:String,$after:String){orders(first:100,after:$after,query:$q,sortKey:UPDATED_AT){pageInfo{hasNextPage endCursor}nodes{legacyResourceId name createdAt cancelledAt displayFinancialStatus displayFulfillmentStatus currencyCode totalPriceSet{shopMoney{amount}} subtotalPriceSet{shopMoney{amount}} totalShippingPriceSet{shopMoney{amount}} totalTaxSet{shopMoney{amount}} totalDiscountsSet{shopMoney{amount}} totalRefundedSet{shopMoney{amount}} lineItems(first:50){nodes{title sku quantity product{legacyResourceId} variantTitle variant{legacyResourceId title} originalUnitPriceSet{shopMoney{amount}}}}}}}`;
 
 export async function syncShopify(days = 2) {
   const shop = process.env.SHOPIFY_STORE_DOMAIN;
