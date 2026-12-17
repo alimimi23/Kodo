@@ -495,6 +495,55 @@ body{overflow-x:hidden}
 .part-kpi span{font-size:12px;color:var(--text-muted)}
 .bagc .tags{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
 </style>
+<style id="ecom-css">
+.mode-sw{display:flex;gap:2px;padding:3px;border-radius:12px;margin-right:8px}
+.mode-sw button{border:none;background:transparent;color:var(--text-muted);font-size:12.5px;font-weight:600;padding:6px 11px;border-radius:9px;cursor:pointer}
+.mode-sw button.on{background:var(--text);color:var(--bg)}
+body:not([data-mode="ecom"]) .m-ecom,body:not([data-mode="global"]) .m-global{display:none!important}
+body[data-mode="ecom"] .m-luxe,body[data-mode="global"] .m-luxe{display:none!important}
+.eco-head-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.eco-chips{display:flex;gap:4px;flex-wrap:wrap}
+.eco-chips button{border:1px solid var(--border);background:transparent;color:var(--text-muted);font-size:12px;padding:6px 10px;border-radius:8px;cursor:pointer}
+.eco-chips button.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+.eco-sync{padding:7px 12px!important;font-size:12.5px!important}
+.eco-warn{border-color:color-mix(in srgb,#f5a623 50%,var(--border))!important;font-size:13px;line-height:1.5}
+.eco-wf{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border);font-size:13.5px}
+.eco-wf:last-child{border-bottom:none}
+.eco-wf.tot{font-weight:600;font-size:15px}
+.eco-wf .neg{color:var(--red,#ff6b6b)}.eco-wf .pos{color:var(--status-listed)}
+.eco-chart{display:flex;align-items:flex-end;gap:3px;height:170px;padding-top:10px}
+.eco-chart .d{flex:1;display:flex;align-items:flex-end;gap:1px;height:100%;position:relative}
+.eco-chart .d i{flex:1;border-radius:3px 3px 0 0;min-height:1px}
+.eco-c-ca,.eco-chart .d i.ca{background:color-mix(in srgb,var(--text) 22%,transparent)}
+.eco-c-pr,.eco-chart .d i.pr{background:var(--status-listed)}
+.eco-chart .d i.pr.n{background:var(--red,#ff6b6b)}
+.eco-legend{display:flex;gap:10px;font-size:11.5px;color:var(--text-subtle)}
+.eco-legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.eco-row{display:grid;grid-template-columns:1.2fr 2fr .9fr .9fr;gap:10px;align-items:center;padding:11px 0;border-bottom:1px solid var(--border);font-size:13px}
+.eco-row:last-child{border-bottom:none}
+.eco-row .m{color:var(--text-subtle);font-size:11.5px}
+.eco-row .r{text-align:right;font-variant-numeric:tabular-nums}
+.eco-tag{font-size:10.5px;padding:2px 7px;border-radius:5px;background:var(--accent-soft);color:var(--text-muted);margin-left:6px}
+.eco-tag.bad{color:var(--red,#ff6b6b)}
+.eco-prow{display:grid;grid-template-columns:2fr 1fr 1fr .8fr auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);font-size:13px}
+.eco-prow input{width:100%;padding:7px 9px;font-size:13px}
+.eco-table{width:100%;border-collapse:collapse;font-size:13px}
+.eco-table th{text-align:right;color:var(--text-subtle);font-weight:500;font-size:11.5px;padding:8px 6px;border-bottom:1px solid var(--border)}
+.eco-table th:first-child,.eco-table td:first-child{text-align:left}
+.eco-table td{text-align:right;padding:9px 6px;border-bottom:1px solid var(--border);font-variant-numeric:tabular-nums}
+.eco-balance .big{font-size:30px;font-weight:600;letter-spacing:-.02em;margin:4px 0 6px}
+.eco-balance .who{font-size:14px;color:var(--text-muted)}
+.eco-form{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
+.eco-form-1{grid-template-columns:1fr 1fr}
+.eco-form label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--text-muted)}
+.eco-form input,.eco-form select{padding:8px 10px;font-size:13.5px}
+.eco-select{width:auto;padding:7px 28px 7px 12px;font-size:13px}
+.eco-conn .st{font-size:12px;margin-top:6px}
+.eco-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--text-subtle)}
+.eco-dot.ok{background:var(--status-listed)}.eco-dot.ko{background:var(--red,#ff6b6b)}
+@media (max-width:900px){.eco-form{grid-template-columns:1fr 1fr}.eco-row{grid-template-columns:1fr 1fr}.eco-row>div:nth-child(2){display:none}.eco-prow{grid-template-columns:1.5fr 1fr 1fr auto}.eco-prow>.hide-m{display:none}.mode-sw button{padding:5px 8px;font-size:11.5px}}
+</style>
+
 </head>
 <body>
 <div class="blobs"><i></i><i></i><i></i></div>
@@ -522,6 +571,7 @@ body{overflow-x:hidden}
   <header>
     <div class="hdr">
       <div class="brand glass"><span class="mk"><b></b></span>Kōdo</div>
+      <div class="mode-sw glass" id="modeSw"><button data-mode="luxe" class="on">Luxe</button><button data-mode="ecom">Ecom</button><button data-mode="global">Global</button></div>
       <nav class="glass">
         <button data-view="dash" class="active">Tableau de bord</button>
         <button data-view="stock">Stock</button>
@@ -531,6 +581,13 @@ body{overflow-x:hidden}
         <button data-view="padlocks">Cadenas</button>
         <button data-view="src">Sourcing</button>
         <button data-view="stats">Stats</button>
+        <button data-view="ecom" class="m-ecom">Vue d'ensemble</button>
+        <button data-view="ecom-orders" class="m-ecom">Commandes</button>
+        <button data-view="ecom-products" class="m-ecom">Produits</button>
+        <button data-view="ecom-ads" class="m-ecom">Pub</button>
+        <button data-view="ecom-partner" class="m-ecom">Associé</button>
+        <button data-view="ecom-conn" class="m-ecom">Connexions</button>
+        <button data-view="global" class="m-global">Global</button>
         <button id="btnMore">Outils ▾</button>
         <div class="more-menu glass" id="moreMenu">
           <button data-view="gen">Générateur</button>
@@ -991,7 +1048,105 @@ body{overflow-x:hidden}
       </div>
     </section>
 
+
+    <!-- ===================== ECOM ===================== -->
+    <section class="view" id="view-ecom">
+      <div class="page-head">
+        <div><h1>Ecom</h1><p class="sub" id="ecoSub">Shopify · Meta · Google Ads</p></div>
+        <div class="eco-head-actions">
+          <div class="eco-chips" id="ecoRange">
+            <button data-r="today">Aujourd'hui</button><button data-r="7d">7 j</button><button data-r="month" class="on">Ce mois</button><button data-r="lastmonth">Mois dernier</button><button data-r="all">Tout</button>
+          </div>
+          <button class="btn-ghost eco-sync" id="ecoSyncBtn">↻ Synchroniser</button>
+        </div>
+      </div>
+      <div id="ecoMissing" class="tres-section eco-warn" style="display:none">
+        <b>Base de données ecom pas encore créée.</b> Lance le fichier <span class="mono">setup/1-supabase-ecom.sql</span> dans Supabase (SQL Editor), puis recharge Kōdo.
+      </div>
+      <div id="ecoCostWarn" class="tres-section eco-warn" style="display:none"></div>
+      <div class="kpis" id="ecoKpis"></div>
+      <div class="tres-grid" style="grid-template-columns:1.1fr 1fr">
+        <div class="tres-section" style="margin:0">
+          <div class="tres-section-head"><div class="tres-section-title">Du CA au bénéfice</div><div class="tres-section-total" id="ecoMarginPct">—</div></div>
+          <div id="ecoWaterfall"></div>
+        </div>
+        <div class="tres-section" style="margin:0">
+          <div class="tres-section-head"><div class="tres-section-title">30 derniers jours</div><div class="eco-legend"><span><i class="eco-c-ca"></i>CA</span><span><i class="eco-c-pr"></i>Bénéfice</span></div></div>
+          <div id="ecoChart" class="eco-chart"></div>
+        </div>
+      </div>
+      <div class="tres-section">
+        <div class="tres-section-head"><div class="tres-section-title">Dernières commandes</div><button class="btn-ghost" style="padding:5px 10px;font-size:12px" onclick="document.querySelector('[data-view=ecom-orders]').click()">Tout voir →</button></div>
+        <div id="ecoLastOrders"></div>
+      </div>
+    </section>
+
+    <section class="view" id="view-ecom-orders">
+      <div class="page-head"><div><h1>Commandes</h1><p class="sub" id="ecoOrdersSub">—</p></div>
+        <div class="search" style="min-width:220px"><input id="ecoOrderSearch" placeholder="Rechercher (n°, produit)" style="background:none;border:none;outline:none;color:inherit;width:100%"></div></div>
+      <div class="tres-section"><div id="ecoOrdersList"></div></div>
+    </section>
+
+    <section class="view" id="view-ecom-products">
+      <div class="page-head"><div><h1>Produits</h1><p class="sub">Renseigne le coût fournisseur pour avoir un bénéfice exact</p></div>
+        <button class="btn-ghost" id="ecoAddProduct">+ Ajouter un produit</button></div>
+      <div class="tres-section"><div id="ecoProductsList"></div></div>
+    </section>
+
+    <section class="view" id="view-ecom-ads">
+      <div class="page-head"><div><h1>Pub</h1><p class="sub">Dépenses Meta + Google par jour</p></div>
+        <button class="btn-ghost" id="ecoAddSpend">+ Saisir une dépense</button></div>
+      <div class="kpis" id="ecoAdsKpis"></div>
+      <div class="tres-section"><div id="ecoAdsTable"></div></div>
+    </section>
+
+    <section class="view" id="view-ecom-partner">
+      <div class="page-head"><div><h1>Associé</h1><p class="sub" id="ecoPartnerSub">Partage 50/50</p></div>
+        <div style="display:flex;gap:8px"><button class="btn-ghost" id="ecoAddExpense">+ Dépense</button><button class="btn-ghost" id="ecoAddSettle">+ Remboursement</button></div></div>
+      <div class="tres-section eco-balance" id="ecoBalance"></div>
+      <div class="tres-grid" style="grid-template-columns:1fr 1fr">
+        <div class="tres-section" style="margin:0"><div class="tres-section-head"><div class="tres-section-title">Qui a payé / encaissé quoi (depuis le début)</div></div><div id="ecoWho"></div></div>
+        <div class="tres-section" style="margin:0"><div class="tres-section-head"><div class="tres-section-title">Remboursements entre vous</div></div><div id="ecoSettleList"></div></div>
+      </div>
+      <div class="tres-section"><div class="tres-section-head"><div class="tres-section-title">Dépenses (abonnements, stock, outils…)</div><div class="tres-section-total" id="ecoExpTotal">0 €</div></div><div id="ecoExpList"></div></div>
+    </section>
+
+    <section class="view" id="view-ecom-conn">
+      <div class="page-head"><div><h1>Connexions</h1><p class="sub">État des synchros et réglages ecom</p></div></div>
+      <div class="tres-grid" style="grid-template-columns:1fr 1fr 1fr" id="ecoConnCards"></div>
+      <div class="tres-section">
+        <div class="tres-section-head"><div class="tres-section-title">Réglages ecom</div></div>
+        <div class="eco-form" id="ecoSettingsForm">
+          <label>Nom de l'associé<input id="esPartnerName"></label>
+          <label>Part de l'associé (%)<input id="esPartnerShare" type="number" min="0" max="100"></label>
+          <label>Frais de paiement (%)<input id="esFeePct" type="number" step="0.1"></label>
+          <label>Frais fixes par commande (€)<input id="esFeeFixed" type="number" step="0.01"></label>
+          <label>Les paiements Shopify arrivent chez<select id="esPayouts"><option value="moi">Moi</option><option value="associe">L'associé</option><option value="commun">Compte commun</option></select></label>
+          <label>Le fournisseur est payé par<select id="esCogs"><option value="moi">Moi</option><option value="associe">L'associé</option><option value="commun">Compte commun</option></select></label>
+          <label>Meta Ads payé par<select id="esMeta"><option value="moi">Moi</option><option value="associe">L'associé</option><option value="commun">Compte commun</option></select></label>
+          <label>Google Ads payé par<select id="esGoogle"><option value="moi">Moi</option><option value="associe">L'associé</option><option value="commun">Compte commun</option></select></label>
+        </div>
+        <button class="btn-chrome eco-save" id="ecoSettingsSave">Enregistrer</button>
+      </div>
+    </section>
+
+    <!-- ===================== GLOBAL ===================== -->
+    <section class="view" id="view-global">
+      <div class="page-head"><div><h1>Global</h1><p class="sub">Luxe + Ecom, ta part</p></div>
+        <select id="globalMonth" class="eco-select"></select></div>
+      <div class="kpis" id="globalKpis"></div>
+      <div class="tres-section"><div class="tres-section-head"><div class="tres-section-title">Par mois (ta part)</div></div><div id="globalMonths"></div></div>
+    </section>
   </main>
+<div class="overlay" id="modalEco">
+  <div class="modal" style="position:relative;max-width:440px">
+    <button class="close-x" onclick="closeModal('modalEco')">✕</button>
+    <h2 id="ecoModalTitle">—</h2>
+    <div id="ecoModalBody" class="eco-form eco-form-1"></div>
+    <div class="modal-actions"><button class="btn-ghost" onclick="closeModal('modalEco')">Annuler</button><button class="btn-chrome" id="ecoModalOk">Enregistrer</button></div>
+  </div>
+</div>
+
 </div>
 
 <!-- MODALS -->
@@ -1301,6 +1456,7 @@ async function showApp(){
   await loadShipments();
   el('loadingScreen').style.display='none';el('app').style.display='block';
   renderAll();
+  window.__kodoReady=true;if(typeof ecomInit==='function')try{ecomInit()}catch(e){console.error('ecom',e)}
 }
 el('googleLogin').onclick=async()=>{
   const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:window.location.origin}});
@@ -2950,5 +3106,258 @@ window.addEventListener('focus',()=>{if(Date.now()-_lastSync>15000)autoSync()});
 setInterval(()=>{const d=new Date().toDateString();if(d!==_lastDay){_lastDay=d;autoSync(true)}else if(Date.now()-_lastSync>120000)autoSync()},30000);
 checkAuth();
 </script>
+<script id="ecom-js">
+/* ================= Kōdo · ECOM + GLOBAL ================= */
+const E={orders:[],products:[],ads:[],expenses:[],settlements:[],state:[],range:'month',missing:false,chan:null,loaded:false,search:''};
+const ECO_DEF={partner_name:'Associé',partner_share:50,fee_pct:2.0,fee_fixed:0.25,payouts_to:'moi',cogs_paid_by:'moi',meta_paid_by:'moi',google_paid_by:'moi'};
+const ecoSt=()=>({...ECO_DEF,...((S.settings||{}).ecom||{})});
+const ecoMyShare=()=>1-Math.min(100,Math.max(0,+ecoSt().partner_share||0))/100;
+const ecoDay=d=>(d||'').slice(0,10);
+const ecoToday=()=>toISODate(new Date());
+const ecoE=n=>fmt2(n);
+
+function ecoSetMode(m){
+  document.body.dataset.mode=m;localStorage.setItem('kodo_mode',m);
+  document.querySelectorAll('#modeSw button').forEach(b=>b.classList.toggle('on',b.dataset.mode===m));
+  const target=m==='ecom'?'ecom':m==='global'?'global':'dash';
+  document.querySelector(`nav [data-view="${target}"]`)?.click();
+}
+
+async function ecomLoad(){
+  const q=(t,o,asc=false,lim=5000)=>sb.from(t).select('*').order(o,{ascending:asc}).limit(lim);
+  const [o,p,a,x,s,st]=await Promise.all([q('ecom_orders','ordered_at'),q('ecom_products','title',true),q('ecom_ad_spend','date',false,3000),q('ecom_expenses','date'),q('ecom_settlements','date'),sb.from('ecom_sync_state').select('*')]);
+  if(o.error){E.missing=/relation|does not exist|schema cache|not find/i.test(o.error.message);if(!E.missing)console.error(o.error);return}
+  E.missing=false;E.orders=o.data||[];E.products=p.data||[];E.ads=a.data||[];E.expenses=x.data||[];E.settlements=s.data||[];E.state=st.data||[];E.loaded=true;
+}
+
+function ecoInRange(day,r){
+  r=r||E.range;if(!day)return false;const t=ecoToday();
+  if(r==='all')return true;
+  if(r==='today')return day===t;
+  if(r==='7d'){const d=new Date();d.setDate(d.getDate()-6);return day>=toISODate(d)&&day<=t}
+  if(r==='month')return day.slice(0,7)===t.slice(0,7);
+  if(r==='lastmonth'){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);return day.slice(0,7)===toISODate(d).slice(0,7)}
+  if(/^\d{4}-\d{2}$/.test(r))return day.slice(0,7)===r;
+  return true;
+}
+
+function ecoProd(li){return E.products.find(p=>(li.product_id&&p.shopify_product_id===String(li.product_id))||(li.sku&&p.sku&&p.sku===li.sku))}
+function ecoOrder(o,st){
+  st=st||ecoSt();
+  if(o.cancelled)return{rev:0,cogs:0,fees:0,profit:0,missing:false};
+  const rev=Math.max(0,(+o.total||0)-(+o.refunded||0));
+  let cogs=0,missing=false;
+  (o.line_items||[]).forEach(li=>{const p=ecoProd(li);if(!p||!(+p.unit_cost))missing=true;cogs+=(+li.quantity||0)*((p?+p.unit_cost||0:0)+(p?+p.shipping_cost||0:0))});
+  if(rev<=0&&o.fulfillment_status!=='fulfilled')cogs=0;
+  const fees=rev>0?rev*(+st.fee_pct||0)/100+(+st.fee_fixed||0):0;
+  return{rev,cogs,fees,profit:rev-cogs-fees,missing};
+}
+
+function ecoSummary(r){
+  const st=ecoSt();const out={rev:0,orders:0,cogs:0,fees:0,meta:0,google:0,other_ads:0,exp:0,missing:0,conv_meta:0,conv_google:0};
+  E.orders.forEach(o=>{if(!ecoInRange(ecoDay(o.ordered_at),r))return;const c=ecoOrder(o,st);if(o.cancelled)return;out.orders++;out.rev+=c.rev;out.cogs+=c.cogs;out.fees+=c.fees;if(c.missing)out.missing++});
+  E.ads.forEach(a=>{if(!ecoInRange(a.date,r))return;if(a.platform==='meta'){out.meta+=+a.spend||0;out.conv_meta+=+a.conv_value||0}else if(a.platform==='google'){out.google+=+a.spend||0;out.conv_google+=+a.conv_value||0}else out.other_ads+=+a.spend||0});
+  E.expenses.forEach(x=>{if(ecoInRange(x.date,r))out.exp+=+x.amount||0});
+  out.ads=out.meta+out.google+out.other_ads;
+  out.profit=out.rev-out.cogs-out.fees-out.ads-out.exp;
+  out.mine=out.profit*ecoMyShare();out.partner=out.profit-out.mine;
+  out.roas=out.ads>0?out.rev/out.ads:0;out.aov=out.orders?out.rev/out.orders:0;out.margin=out.rev>0?out.profit/out.rev*100:0;
+  return out;
+}
+
+function ecoKpi(label,value,sub,color){return `<div class="kpi glass"><div class="lab" style="font-size:12px;color:var(--text-subtle)">${label}</div><div class="v"${color?` style="color:${color}"`:''}>${value}</div>${sub?`<div style="font-size:11.5px;color:var(--text-subtle);margin-top:4px">${sub}</div>`:''}</div>`}
+
+function renderEcom(){
+  if(!el('view-ecom'))return;
+  el('ecoMissing').style.display=E.missing?'block':'none';
+  const st=ecoSt(),s=ecoSummary();
+  el('ecoSub').textContent=`Shopify · Meta · Google Ads — partage ${100-st.partner_share}/${st.partner_share} avec ${st.partner_name}`;
+  el('ecoKpis').innerHTML=[
+    ecoKpi('CA',ecoE(s.rev),`${s.orders} commande${s.orders>1?'s':''} · panier ${ecoE(s.aov)}`),
+    ecoKpi('Bénéfice net',ecoE(s.profit),`marge ${s.margin.toFixed(0)} %`,s.profit>=0?'var(--status-listed)':'var(--red,#ff6b6b)'),
+    ecoKpi('Ta part',ecoE(s.mine),`${esc(st.partner_name)} : ${ecoE(s.partner)}`),
+    ecoKpi('Pub',ecoE(s.ads),`ROAS ${s.roas?s.roas.toFixed(2):'—'} · Meta ${fmt(s.meta)} · Google ${fmt(s.google)}`)
+  ].join('');
+  const wf=(l,v,cls,tot)=>`<div class="eco-wf${tot?' tot':''}"><span>${l}</span><span class="${cls||''}">${v}</span></div>`;
+  el('ecoWaterfall').innerHTML=wf('Chiffre d\'affaires',ecoE(s.rev))+wf('Coût produits + envoi','− '+ecoE(s.cogs),'neg')+wf(`Frais de paiement (${st.fee_pct} % + ${st.fee_fixed} €)`,'− '+ecoE(s.fees),'neg')+wf('Meta Ads','− '+ecoE(s.meta),'neg')+wf('Google Ads','− '+ecoE(s.google),'neg')+(s.other_ads?wf('Autres pubs','− '+ecoE(s.other_ads),'neg'):'')+wf('Autres dépenses','− '+ecoE(s.exp),'neg')+wf('Bénéfice net',ecoE(s.profit),s.profit>=0?'pos':'neg',1)+wf('Ta part ('+(100-st.partner_share)+' %)',ecoE(s.mine))+wf(esc(st.partner_name)+' ('+st.partner_share+' %)',ecoE(s.partner));
+  el('ecoMarginPct').textContent=s.rev?s.margin.toFixed(0)+' %':'—';
+  const cw=el('ecoCostWarn');
+  const noCost=E.products.filter(p=>p.active!==false&&!(+p.unit_cost));
+  if(noCost.length){cw.style.display='block';cw.innerHTML=`<b>${noCost.length} produit${noCost.length>1?'s':''} sans coût fournisseur</b> : le bénéfice est surestimé. <a href="#" onclick="document.querySelector('[data-view=ecom-products]').click();return false">Renseigner les coûts →</a>`}else cw.style.display='none';
+  // Graphique 30 jours
+  const days=[];for(let i=29;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);days.push(toISODate(d))}
+  const map={};days.forEach(d=>map[d]={ca:0,pr:0});
+  E.orders.forEach(o=>{const d=ecoDay(o.ordered_at);if(!map[d])return;const c=ecoOrder(o,st);map[d].ca+=c.rev;map[d].pr+=c.profit});
+  E.ads.forEach(a=>{if(map[a.date])map[a.date].pr-=+a.spend||0});
+  E.expenses.forEach(x=>{if(map[x.date])map[x.date].pr-=+x.amount||0});
+  const max=Math.max(1,...days.map(d=>Math.max(map[d].ca,Math.abs(map[d].pr))));
+  el('ecoChart').innerHTML=days.map(d=>`<div class="d" title="${d.slice(8,10)}/${d.slice(5,7)} · CA ${fmt2(map[d].ca)} · bénéf ${fmt2(map[d].pr)}"><i class="ca" style="height:${map[d].ca/max*100}%"></i><i class="pr${map[d].pr<0?' n':''}" style="height:${Math.abs(map[d].pr)/max*100}%"></i></div>`).join('');
+  el('ecoLastOrders').innerHTML=E.orders.slice(0,6).map(ecoOrderRow).join('')||'<p style="color:var(--text-subtle);font-size:13px;padding:8px 0">Aucune commande pour l\'instant. Connecte Shopify (onglet Connexions).</p>';
+}
+
+function ecoOrderRow(o){
+  const c=ecoOrder(o);const d=new Date(o.ordered_at);
+  const items=(o.line_items||[]).map(li=>`${li.quantity}× ${esc(li.title||'')}`).join(', ');
+  const tag=o.cancelled?'<span class="eco-tag bad">annulée</span>':(+o.refunded>0?`<span class="eco-tag bad">remb. ${fmt2(o.refunded)}</span>`:(c.missing?'<span class="eco-tag">coût ?</span>':''));
+  return `<div class="eco-row"><div><b>${esc(o.name||'')}</b>${tag}<div class="m">${d.toLocaleDateString('fr-FR',{day:'2-digit',month:'short'})} ${d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</div></div><div class="m" style="font-size:12.5px">${items}</div><div class="r">${fmt2(c.rev)}</div><div class="r" style="color:${c.profit>=0?'var(--status-listed)':'var(--red,#ff6b6b)'}">${c.profit>=0?'+':''}${fmt2(c.profit)}</div></div>`;
+}
+
+function renderEcomOrders(){
+  const q=(E.search||'').toLowerCase();
+  const list=E.orders.filter(o=>!q||(o.name||'').toLowerCase().includes(q)||(o.line_items||[]).some(li=>(li.title||'').toLowerCase().includes(q)));
+  el('ecoOrdersSub').textContent=`${list.length} commande${list.length>1?'s':''} · bénéfice par commande hors pub`;
+  el('ecoOrdersList').innerHTML=list.slice(0,300).map(ecoOrderRow).join('')||'<p style="color:var(--text-subtle);font-size:13px">Aucune commande.</p>';
+}
+
+function renderEcomProducts(){
+  const sold={};E.orders.forEach(o=>{if(o.cancelled)return;(o.line_items||[]).forEach(li=>{const p=ecoProd(li);if(p)sold[p.id]=(sold[p.id]||0)+(+li.quantity||0)})});
+  const head=`<div class="eco-prow" style="color:var(--text-subtle);font-size:11.5px"><div>Produit</div><div>Coût unité (€)</div><div>Envoi unité (€)</div><div class="hide-m">Vendus</div><div></div></div>`;
+  el('ecoProductsList').innerHTML=head+(E.products.map(p=>`<div class="eco-prow"><div><b>${esc(p.title)}</b>${p.sku?`<div class="m" style="color:var(--text-subtle);font-size:11.5px">${esc(p.sku)}</div>`:''}</div><div><input type="number" step="0.01" value="${+p.unit_cost||''}" placeholder="0" onchange="ecoSaveProduct('${p.id}','unit_cost',this.value)"></div><div><input type="number" step="0.01" value="${+p.shipping_cost||''}" placeholder="0" onchange="ecoSaveProduct('${p.id}','shipping_cost',this.value)"></div><div class="hide-m">${sold[p.id]||0}</div><div><button class="icon-btn" title="Supprimer" onclick="ecoDel('ecom_products','${p.id}')">✕</button></div></div>`).join('')||'<p style="color:var(--text-subtle);font-size:13px;padding:8px 0">Les produits apparaissent automatiquement à la première commande Shopify.</p>');
+}
+async function ecoSaveProduct(id,field,val){
+  const {error}=await sb.from('ecom_products').update({[field]:parseFloat(val)||0}).eq('id',id);
+  if(error){toast('Erreur : '+error.message);return}
+  const p=E.products.find(x=>x.id===id);if(p)p[field]=parseFloat(val)||0;ecoRenderAll();toast('Coût enregistré');
+}
+
+function renderEcomAds(){
+  const s=ecoSummary();
+  el('ecoAdsKpis').innerHTML=[ecoKpi('Dépense pub',ecoE(s.ads),E.range==='month'?'ce mois':''),ecoKpi('Meta',ecoE(s.meta),s.meta?`ROAS déclaré ${(s.conv_meta/s.meta).toFixed(2)}`:''),ecoKpi('Google',ecoE(s.google),s.google?`ROAS déclaré ${(s.conv_google/s.google).toFixed(2)}`:''),ecoKpi('ROAS réel',s.roas?s.roas.toFixed(2):'—','CA Shopify ÷ dépense pub')].join('');
+  const days=[];for(let i=0;i<30;i++){const d=new Date();d.setDate(d.getDate()-i);days.push(toISODate(d))}
+  const rows=days.map(d=>{const m=E.ads.filter(a=>a.date===d&&a.platform==='meta').reduce((x,a)=>x+(+a.spend||0),0);const g=E.ads.filter(a=>a.date===d&&a.platform==='google').reduce((x,a)=>x+(+a.spend||0),0);const ca=E.orders.filter(o=>ecoDay(o.ordered_at)===d).reduce((x,o)=>x+ecoOrder(o).rev,0);const t=m+g;return{d,m,g,t,ca,roas:t?ca/t:0}}).filter(r=>r.t||r.ca);
+  el('ecoAdsTable').innerHTML=rows.length?`<table class="eco-table"><tr><th>Jour</th><th>Meta</th><th>Google</th><th>Total</th><th>CA</th><th>ROAS</th></tr>${rows.map(r=>`<tr><td>${r.d.slice(8,10)}/${r.d.slice(5,7)}</td><td>${fmt2(r.m)}</td><td>${fmt2(r.g)}</td><td><b>${fmt2(r.t)}</b></td><td>${fmt2(r.ca)}</td><td>${r.t?r.roas.toFixed(2):'—'}</td></tr>`).join('')}</table>`:'<p style="color:var(--text-subtle);font-size:13px">Pas encore de données. Elles arrivent automatiquement une fois Meta et Google connectés.</p>';
+}
+
+/* --- Associé : qui doit combien à qui --- */
+function ecoPartner(){
+  const st=ecoSt(),me=ecoMyShare();
+  const paid={moi:0,associe:0},recv={moi:0,associe:0};
+  const add=(obj,who,amt)=>{if(who==='commun'){obj.moi+=amt*me;obj.associe+=amt*(1-me)}else obj[who==='associe'?'associe':'moi']+=amt};
+  let rev=0,fees=0,cogs=0,meta=0,google=0,other=0,exp=0;
+  E.orders.forEach(o=>{const c=ecoOrder(o,st);rev+=c.rev;fees+=c.fees;cogs+=c.cogs});
+  E.ads.forEach(a=>{const v=+a.spend||0;if(a.platform==='meta')meta+=v;else if(a.platform==='google')google+=v;else other+=v});
+  add(recv,st.payouts_to,rev-fees);
+  add(paid,st.cogs_paid_by,cogs);add(paid,st.meta_paid_by,meta);add(paid,st.google_paid_by,google);add(paid,'moi',other);
+  E.expenses.forEach(x=>{const v=+x.amount||0;exp+=v;add(paid,x.paid_by,v)});
+  const profit=rev-fees-cogs-meta-google-other-exp;
+  let myCash=recv.moi-paid.moi;
+  E.settlements.forEach(s=>{myCash+=s.from_who==='moi'?-(+s.amount||0):(+s.amount||0)});
+  const diff=myCash-profit*me; // >0 : je dois à l'associé
+  return{st,me,paid,recv,profit,diff,rev,fees,cogs,meta,google,exp};
+}
+function renderEcomPartner(){
+  const P=ecoPartner(),name=esc(P.st.partner_name);
+  el('ecoPartnerSub').textContent=`Partage ${100-P.st.partner_share} % toi / ${P.st.partner_share} % ${P.st.partner_name} · bénéfice total ${fmt2(P.profit)}`;
+  const a=Math.abs(P.diff);
+  el('ecoBalance').innerHTML=a<1?`<div class="who">Équilibre</div><div class="big">Vous êtes à jour</div><div class="who">Personne ne doit rien à l'autre.</div>`:(P.diff>0?`<div class="who">Tu dois à ${name}</div><div class="big">${fmt2(a)}</div><div class="who">Pour que chacun ait exactement sa part du bénéfice.</div>`:`<div class="who">${name} te doit</div><div class="big" style="color:var(--status-listed)">${fmt2(a)}</div><div class="who">Pour que chacun ait exactement sa part du bénéfice.</div>`);
+  const r=(l,m,s)=>`<div class="eco-wf"><span>${l}</span><span>${m}</span></div>`;
+  el('ecoWho').innerHTML=r('',`<span style="color:var(--text-subtle);font-size:11.5px">Toi · ${name}</span>`)+r('Encaissé (CA − frais)',`${fmt2(P.recv.moi)} · ${fmt2(P.recv.associe)}`)+r('Payé (fournisseur, pub, dépenses)',`${fmt2(P.paid.moi)} · ${fmt2(P.paid.associe)}`)+r('Part du bénéfice due',`${fmt2(P.profit*P.me)} · ${fmt2(P.profit*(1-P.me))}`);
+  el('ecoSettleList').innerHTML=E.settlements.map(s=>`<div class="eco-wf"><span>${s.date.slice(8,10)}/${s.date.slice(5,7)} · ${s.from_who==='moi'?'Toi → '+name:name+' → toi'}${s.note?` <span style="color:var(--text-subtle)">(${esc(s.note)})</span>`:''}</span><span>${fmt2(s.amount)} <button class="icon-btn" style="display:inline-flex;margin-left:6px" onclick="ecoDel('ecom_settlements','${s.id}')">✕</button></span></div>`).join('')||'<p style="color:var(--text-subtle);font-size:13px">Aucun remboursement enregistré.</p>';
+  const lab={moi:'toi',associe:P.st.partner_name,commun:'commun'};
+  el('ecoExpTotal').textContent=fmt2(E.expenses.reduce((x,e)=>x+(+e.amount||0),0));
+  el('ecoExpList').innerHTML=E.expenses.map(x=>`<div class="eco-wf"><span>${x.date.slice(8,10)}/${x.date.slice(5,7)} · ${esc(x.label)} <span class="eco-tag">${esc(x.category||'autre')}</span> <span style="color:var(--text-subtle);font-size:12px">payé par ${esc(lab[x.paid_by]||x.paid_by)}</span></span><span>${fmt2(x.amount)} <button class="icon-btn" style="display:inline-flex;margin-left:6px" onclick="ecoDel('ecom_expenses','${x.id}')">✕</button></span></div>`).join('')||'<p style="color:var(--text-subtle);font-size:13px">Ajoute ici l\'abonnement Shopify, les applis, le stock acheté d\'avance…</p>';
+}
+
+/* --- Connexions + réglages --- */
+function renderEcomConn(){
+  const st=ecoSt(),g=k=>E.state.find(x=>x.source===k);
+  const lastOrder=E.orders[0];
+  const card=(title,keys,desc)=>{const s=keys.map(g).filter(Boolean).sort((a,b)=>(b.last_run||'').localeCompare(a.last_run||''))[0];const ok=s?s.ok:null;return `<div class="tres-card eco-conn"><div class="tres-card-label">${title}</div><div class="st"><span class="eco-dot ${ok===true?'ok':ok===false?'ko':''}"></span>${s?(ok?'Connecté':'Erreur')+' · '+new Date(s.last_run).toLocaleString('fr-FR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'Pas encore connecté'}</div><p style="font-size:11.5px;color:var(--text-subtle);margin-top:6px">${s&&!ok?esc(s.message||''):desc}</p></div>`};
+  el('ecoConnCards').innerHTML=card('Shopify',['shopify','shopify_sync'],lastOrder?`Dernière commande : ${esc(lastOrder.name)}`:'Commandes en direct (webhook) + rattrapage toutes les 15 min')+card('Meta Ads',['meta'],'Dépenses mises à jour toutes les 15 min')+card('Google Ads',['google'],'Dépenses envoyées toutes les heures par le script Google Ads');
+  el('esPartnerName').value=st.partner_name;el('esPartnerShare').value=st.partner_share;el('esFeePct').value=st.fee_pct;el('esFeeFixed').value=st.fee_fixed;
+  el('esPayouts').value=st.payouts_to;el('esCogs').value=st.cogs_paid_by;el('esMeta').value=st.meta_paid_by;el('esGoogle').value=st.google_paid_by;
+}
+async function ecoSaveSettings(){
+  const eco={partner_name:el('esPartnerName').value.trim()||'Associé',partner_share:Math.min(100,Math.max(0,parseFloat(el('esPartnerShare').value)||0)),fee_pct:parseFloat(el('esFeePct').value)||0,fee_fixed:parseFloat(el('esFeeFixed').value)||0,payouts_to:el('esPayouts').value,cogs_paid_by:el('esCogs').value,meta_paid_by:el('esMeta').value,google_paid_by:el('esGoogle').value};
+  const st={...(S.settings||{}),ecom:eco};
+  const {error}=await sb.from('user_prefs').upsert({user_id:S.user.id,settings:st,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+  if(error){toast('Erreur : '+error.message);return}
+  applySettings(st);ecoRenderAll();toast('Réglages ecom enregistrés');
+}
+
+/* --- GLOBAL --- */
+function luxeByMonth(){
+  const m={};const add=(k,b,ca)=>{if(!m[k])m[k]={benef:0,ca:0};m[k].benef+=b;m[k].ca+=ca};
+  S.bags.filter(b=>b.status==='sold'&&b.sold_at).forEach(b=>add(b.sold_at.slice(0,7),((b.sold_price||0)-(b.buy_price||0))*shareOf(b),b.sold_price||0));
+  S.padlockSales.forEach(s=>{if(!s.sale_date)return;const lot=S.padlockLots.find(l=>l.id===s.lot_id);const uc=lot&&lot.initial_qty?lot.buy_price_total/lot.initial_qty:0;add(s.sale_date.slice(0,7),((s.sale_price||0)-uc)*shareOf(lot),s.sale_price||0)});
+  try{Object.entries(EXTRA_BENEF).forEach(([k,v])=>add(k,v,0))}catch(_){}
+  try{Object.entries(EXTRA_CA).forEach(([k,v])=>add(k,0,v))}catch(_){}
+  return m;
+}
+function renderGlobal(){
+  if(!el('globalKpis'))return;
+  const lux=luxeByMonth();const sel=el('globalMonth');
+  const months=new Set([...Object.keys(lux),...E.orders.map(o=>ecoDay(o.ordered_at).slice(0,7)),ecoToday().slice(0,7)]);
+  const list=[...months].filter(Boolean).sort().reverse();
+  const cur=sel.value||ecoToday().slice(0,7);
+  sel.innerHTML=list.map(k=>`<option value="${k}"${k===cur?' selected':''}>${new Date(k+'-01').toLocaleDateString('fr-FR',{month:'long',year:'numeric'})}</option>`).join('');
+  const L=lux[cur]||{benef:0,ca:0},Ec=ecoSummary(cur);
+  const tot=L.benef+Ec.mine;
+  let goal='';try{if(MONTH_GOAL[cur])goal=`objectif luxe ${fmt(MONTH_GOAL[cur])} : ${Math.round(L.benef/MONTH_GOAL[cur]*100)} %`}catch(_){}
+  el('globalKpis').innerHTML=[ecoKpi('Bénéfice total (ta part)',ecoE(tot),'luxe + ecom','var(--status-listed)'),ecoKpi('Luxe',ecoE(L.benef),goal||`CA ${fmt(L.ca)}`),ecoKpi('Ecom (ta part)',ecoE(Ec.mine),`bénéfice ecom ${fmt(Ec.profit)}`),ecoKpi('CA total',ecoE(L.ca+Ec.rev),`luxe ${fmt(L.ca)} · ecom ${fmt(Ec.rev)}`)].join('');
+  el('globalMonths').innerHTML=list.slice(0,12).map(k=>{const l=(lux[k]||{benef:0}).benef,e=ecoSummary(k).mine;return `<div class="eco-wf"><span>${new Date(k+'-01').toLocaleDateString('fr-FR',{month:'long',year:'numeric'})}</span><span><span style="color:var(--text-subtle);font-size:12px">luxe ${fmt(l)} · ecom ${fmt(e)}</span> &nbsp;<b>${fmt2(l+e)}</b></span></div>`}).join('');
+}
+
+/* --- Saisie manuelle (modale générique) --- */
+function ecoModal(title,fields,onOk){
+  el('ecoModalTitle').textContent=title;
+  el('ecoModalBody').innerHTML=fields.map(f=>`<label${f.full?' style="grid-column:1/-1"':''}>${f.label}${f.type==='select'?`<select id="ecoF_${f.id}">${f.options.map(o=>`<option value="${o[0]}">${o[1]}</option>`).join('')}</select>`:`<input id="ecoF_${f.id}" type="${f.type||'text'}" ${f.step?`step="${f.step}"`:''} value="${f.value??''}">`}</label>`).join('');
+  el('ecoModalOk').onclick=async()=>{const v={};fields.forEach(f=>v[f.id]=el('ecoF_'+f.id).value);if(await onOk(v)!==false)closeModal('modalEco')};
+  openModal('modalEco');
+}
+const ecoWho=()=>[['moi','Moi'],['associe',ecoSt().partner_name],['commun','Compte commun']];
+async function ecoInsert(table,row){const {error}=await sb.from(table).insert({...row,user_id:S.user.id});if(error){toast('Erreur : '+error.message);return false}await ecomLoad();ecoRenderAll();toast('Enregistré')}
+async function ecoDel(table,id){if(!confirm('Supprimer ?'))return;const {error}=await sb.from(table).delete().eq('id',id);if(error){toast('Erreur : '+error.message);return}await ecomLoad();ecoRenderAll()}
+
+function ecoRenderAll(){[renderEcom,renderEcomOrders,renderEcomProducts,renderEcomAds,renderEcomPartner,renderEcomConn,renderGlobal].forEach(f=>{try{f()}catch(e){console.error(e)}})}
+
+async function ecoSyncNow(){
+  const b=el('ecoSyncBtn');b.disabled=true;b.textContent='Synchro…';
+  try{
+    const {data:{session}}=await sb.auth.getSession();
+    const days=E.orders.length?2:90;
+    const r=await fetch('/api/sync?days='+days,{method:'POST',headers:{Authorization:'Bearer '+session.access_token}});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok)toast('Synchro : '+(j.error||r.status));
+    else{const errs=[j.shopify_error,j.meta_error].filter(Boolean);toast(errs.length?'Synchro partielle : '+errs[0]:`Synchro OK${j.shopify!=null?` · ${j.shopify} commandes`:''}${j.meta!=null?` · Meta ${j.meta} j`:''}`)}
+    await ecomLoad();ecoRenderAll();
+  }catch(e){toast('Synchro impossible : '+e.message)}
+  b.disabled=false;b.textContent='↻ Synchroniser';
+}
+
+let ecoReloadT=null;
+function ecoRealtime(){
+  if(E.chan||E.missing)return;
+  const reload=()=>{clearTimeout(ecoReloadT);ecoReloadT=setTimeout(async()=>{await ecomLoad();ecoRenderAll()},800)};
+  E.chan=sb.channel('kodo-ecom')
+    .on('postgres_changes',{event:'INSERT',schema:'public',table:'ecom_orders'},p=>{const o=p.new||{};toast(`Nouvelle commande ${o.name||''} · ${fmt2(o.total||0)}`);reload()})
+    .on('postgres_changes',{event:'UPDATE',schema:'public',table:'ecom_orders'},reload)
+    .on('postgres_changes',{event:'*',schema:'public',table:'ecom_ad_spend'},reload)
+    .on('postgres_changes',{event:'*',schema:'public',table:'ecom_sync_state'},reload)
+    .subscribe();
+}
+
+async function ecomInit(){
+  if(window.__ecoInited)return;window.__ecoInited=true;
+  // Classes de mode sur la navigation luxe existante
+  document.querySelectorAll('header nav > button').forEach(b=>{if(!b.classList.contains('m-ecom')&&!b.classList.contains('m-global'))b.classList.add('m-luxe')});
+  document.querySelectorAll('#modeSw button').forEach(b=>b.onclick=()=>ecoSetMode(b.dataset.mode));
+  document.querySelectorAll('#ecoRange button').forEach(b=>b.onclick=()=>{E.range=b.dataset.r;document.querySelectorAll('#ecoRange button').forEach(x=>x.classList.toggle('on',x===b));ecoRenderAll()});
+  document.querySelectorAll('nav [data-view^="ecom"],nav [data-view="global"]').forEach(b=>b.addEventListener('click',()=>setTimeout(ecoRenderAll,0)));
+  el('ecoSyncBtn').onclick=ecoSyncNow;
+  el('ecoSettingsSave').onclick=ecoSaveSettings;
+  el('ecoOrderSearch').oninput=e=>{E.search=e.target.value;renderEcomOrders()};
+  el('globalMonth').onchange=renderGlobal;
+  el('ecoAddProduct').onclick=()=>ecoModal('Ajouter un produit',[{id:'title',label:'Nom',full:1},{id:'sku',label:'SKU (optionnel)'},{id:'unit_cost',label:'Coût unité (€)',type:'number',step:'0.01'},{id:'shipping_cost',label:'Envoi unité (€)',type:'number',step:'0.01'}],v=>v.title?ecoInsert('ecom_products',{title:v.title,sku:v.sku||null,unit_cost:+v.unit_cost||0,shipping_cost:+v.shipping_cost||0}):(toast('Nom obligatoire'),false));
+  el('ecoAddSpend').onclick=()=>ecoModal('Dépense pub',[{id:'date',label:'Jour',type:'date',value:ecoToday()},{id:'platform',label:'Plateforme',type:'select',options:[['meta','Meta'],['google','Google'],['tiktok','TikTok'],['autre','Autre']]},{id:'spend',label:'Montant (€)',type:'number',step:'0.01',full:1}],async v=>{const {error}=await sb.from('ecom_ad_spend').upsert({user_id:S.user.id,date:v.date,platform:v.platform,spend:+v.spend||0,updated_at:new Date().toISOString()},{onConflict:'user_id,platform,date'});if(error){toast('Erreur : '+error.message);return false}await ecomLoad();ecoRenderAll();toast('Enregistré')});
+  el('ecoAddExpense').onclick=()=>ecoModal('Dépense ecom',[{id:'label',label:'Libellé',full:1},{id:'amount',label:'Montant (€)',type:'number',step:'0.01'},{id:'date',label:'Date',type:'date',value:ecoToday()},{id:'category',label:'Catégorie',type:'select',options:[['abonnement','Abonnement'],['stock','Stock'],['outil','Outil / appli'],['contenu','Contenu / UGC'],['autre','Autre']]},{id:'paid_by',label:'Payé par',type:'select',options:ecoWho()}],v=>v.label&&+v.amount?ecoInsert('ecom_expenses',{label:v.label,amount:+v.amount,date:v.date,category:v.category,paid_by:v.paid_by}):(toast('Libellé et montant obligatoires'),false));
+  el('ecoAddSettle').onclick=()=>ecoModal('Remboursement entre associés',[{id:'from_who',label:'Qui a versé',type:'select',options:[['moi','Moi → '+ecoSt().partner_name],['associe',ecoSt().partner_name+' → moi']],full:1},{id:'amount',label:'Montant (€)',type:'number',step:'0.01'},{id:'date',label:'Date',type:'date',value:ecoToday()},{id:'note',label:'Note (optionnel)',full:1}],v=>+v.amount?ecoInsert('ecom_settlements',{from_who:v.from_who,amount:+v.amount,date:v.date,note:v.note||null}):(toast('Montant obligatoire'),false));
+  await ecomLoad();ecoRenderAll();ecoRealtime();
+  setInterval(async()=>{if(document.hidden)return;await ecomLoad();ecoRenderAll()},5*60*1000);
+  const m=localStorage.getItem('kodo_mode');if(m==='ecom'||m==='global')ecoSetMode(m);else{document.body.dataset.mode='luxe';document.querySelectorAll('#modeSw button').forEach(b=>b.classList.toggle('on',b.dataset.mode==='luxe'))}
+}
+if(window.__kodoReady)ecomInit();
+</script>
+
 </body>
 </html>
