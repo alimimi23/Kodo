@@ -236,7 +236,7 @@ const ANALYSE_GUIDE = `MODE ANALYSE (lecture seule) : tu n'as aucun outil et tu 
 - Commence par la conclusion en une phrase, puis 3 à 5 points numérotés, chacun avec un chiffre tiré des données et une action précise.
 - Bénéfice d'un sac = prix de vente − buy_price ; la part d'Ali est la moitié si partner = true (par_famille donne le bénéfice entier du sac). Un sac received = false est encore en route : ne le compte pas comme disponible.
 - Une vente payment_received = false n'est pas encore encaissée. N'en fais pas un problème et ne parle jamais de retard.
-- Argent à encaisser : reprends argent_a_encaisser_eur (les mêmes totaux que la page de Kōdo), n'additionne pas les ventes toi-même. Une vente « à gérer » compte quand même dans l'argent dispo, sauf si elle est dans pas_compte_dans_l_argent_dispo.
+- Argent à encaisser : reprends argent_a_encaisser_eur (les mêmes totaux que la page de Kōdo), n'additionne pas les ventes toi-même. Une vente « à gérer » et une entrée ajoutée à la main comptent dans l'argent dispo, sauf si elles sont dans pas_compte_dans_l_argent_dispo.
 - Ne cite et ne compte jamais deux fois le même sac : objectifs_7_jours reprend des sacs déjà listés ailleurs.
 - Cadenas : prends les ventes et la durée du stock sur la même période. Ils comptent dans l'argent des commandes : cite cadenas_prevus à côté des sacs quand tu parles d'une commande à payer.
 - Appuie-toi d'abord sur le plan et les commandes en cours : prochaine commande, sacs à vendre avant la date limite, bénéfice par commande.
