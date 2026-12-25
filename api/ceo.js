@@ -87,7 +87,7 @@ const TOOLS = [
   { name: 'add_task', description: 'Ajoute une tâche dans Kōdo.', input_schema: { type: 'object', properties: { title: { type: 'string' }, date: { type: 'string', description: 'YYYY-MM-DD' }, category: { type: 'string', enum: ['Sourcing Japon', 'Vinted', 'Admin', 'Business', 'Perso'] }, description: { type: 'string' }, subtasks: { type: 'array', items: { type: 'string' } } }, required: ['title', 'date', 'category'] } },
   { name: 'update_task', description: 'Coche ou décoche une tâche.', input_schema: { type: 'object', properties: { task_id: { type: 'string' }, is_done: { type: 'boolean' } }, required: ['task_id', 'is_done'] } },
   { name: 'add_bag', description: 'Ajoute un sac au stock.', input_schema: { type: 'object', properties: { brand: { type: 'string' }, model: { type: 'string' }, variant: { type: 'string' }, condition: { type: 'string', enum: ['Neuf', 'TBE', 'BE', 'Correct'] }, buy_price: { type: 'number' }, target_price: { type: 'number' }, supplier: { type: 'string' }, serial_number: { type: 'string' }, dimensions: { type: 'string' } }, required: ['brand', 'model'] } },
-  { name: 'update_bag', description: "Met à jour un sac : passer en vente (listed), vendu (sold), changer un prix, marquer le paiement reçu.", input_schema: { type: 'object', properties: { bag_id: { type: 'string' }, status: { type: 'string', enum: ['stock', 'listed', 'sold'] }, listed_price: { type: 'number' }, listed_platform: { type: 'string', enum: ['Vinted', 'Vestiaire Collective', 'Rebag', 'Autre'] }, target_price: { type: 'number' }, buy_price: { type: 'number' }, sold_price: { type: 'number' }, payment_received: { type: 'boolean' } }, required: ['bag_id'] } },
+  { name: 'update_bag', description: "Met à jour un sac : mise en ligne (status listed), annonce enlevée (status stock), vendu (status sold), prix, paiement reçu. Si Ali a renouvelé ou reposté l'annonce d'un sac déjà en ligne : repost = true, sans status.", input_schema: { type: 'object', properties: { bag_id: { type: 'string' }, status: { type: 'string', enum: ['stock', 'listed', 'sold'] }, listed_price: { type: 'number' }, listed_platform: { type: 'string', enum: ['Vinted', 'Vestiaire Collective', 'Rebag', 'Autre'] }, target_price: { type: 'number' }, buy_price: { type: 'number' }, sold_price: { type: 'number' }, payment_received: { type: 'boolean' }, repost: { type: 'boolean' } }, required: ['bag_id'] } },
   { name: 'add_money_line', description: "Ajoute une ligne d'argent : entry (entrée à recevoir), expense (sortie datée), stock_payable (stock à payer, déduit de la tréso), mesh (objet perso à vendre), personal_expense (sortie perso mensuelle).", input_schema: { type: 'object', properties: { type: { type: 'string', enum: ['entry', 'expense', 'stock_payable', 'mesh', 'personal_expense'] }, description: { type: 'string' }, amount: { type: 'number' }, date: { type: 'string' }, category: { type: 'string' } }, required: ['type', 'description', 'amount'] } },
   { name: 'close_money_line', description: "Retire une ligne d'argent réglée (entrée encaissée, stock payé, item Mesh encaissé) ou marque une sortie comme payée.", input_schema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } },
   { name: 'set_balance', description: 'Met à jour le solde du compte bancaire.', input_schema: { type: 'object', properties: { balance: { type: 'number' } }, required: ['balance'] } },
@@ -120,11 +120,22 @@ async function runTool(q, uid, name, a) {
       return { ok: true, summary: `Sac ajouté : ${a.brand} ${a.model}`, id: r && r.id };
     }
     case 'update_bag': {
-      const { bag_id, ...f } = a; const upd = { ...f };
+      const { bag_id, repost, ...f } = a; const upd = { ...f };
       if (f.status === 'sold') { upd.sold_at = new Date().toISOString(); if (upd.payment_received === undefined) upd.payment_received = false; }
-      if (f.status === 'listed') { upd.listed_at = new Date().toISOString(); if (!upd.listed_platform) upd.listed_platform = 'Vinted'; }
+      if (f.status === 'stock') { upd.listed_at = null; upd.listed_platform = null; }
+      if (f.status === 'listed' || repost) {
+        const [cur] = await q(`/rest/v1/bags?id=eq.${enc(bag_id)}&select=status`);
+        // Déjà en ligne : la 1re date reste, seul un repost remet le compteur à 0
+        if (!cur || cur.status !== 'listed') { upd.status = 'listed'; upd.listed_at = new Date().toISOString(); if (!upd.listed_platform) upd.listed_platform = 'Vinted'; }
+        else if (repost) {
+          const url = `/rest/v1/user_prefs?user_id=eq.${enc(uid)}`, [p] = await q(`${url}&select=settings`), st = (p && p.settings) || {}, r = { ...(st.reposts || {}) };
+          r[bag_id] = { d: today(), n: ((r[bag_id] || {}).n || 0) + 1 };
+          await q(url, { method: 'PATCH', body: { settings: { ...st, reposts: r }, updated_at: new Date().toISOString() } });
+          if (!Object.keys(upd).length) return { ok: true, summary: 'Annonce renouvelée' };
+        }
+      }
       await q(`/rest/v1/bags?id=eq.${enc(bag_id)}`, { method: 'PATCH', body: upd });
-      return { ok: true, summary: f.status === 'sold' ? `Sac vendu ${f.sold_price || ''} €` : 'Sac mis à jour' };
+      return { ok: true, summary: f.status === 'sold' ? `Sac vendu ${f.sold_price || ''} €` : repost ? 'Annonce renouvelée' : f.status === 'stock' ? 'Annonce enlevée' : 'Sac mis à jour' };
     }
     case 'add_money_line': {
       const row = { type: a.type, description: a.description, amount: a.amount, date: a.date || today(), category: a.category || null, is_paid: false, waiting_for_sale: false };
@@ -225,7 +236,7 @@ const ANALYSE_GUIDE = `MODE ANALYSE (lecture seule) : tu n'as aucun outil et tu 
 - Commence par la conclusion en une phrase, puis 3 à 5 points numérotés, chacun avec un chiffre tiré des données et une action précise.
 - Bénéfice d'un sac = prix de vente − buy_price ; la part d'Ali est la moitié si partner = true (par_famille donne le bénéfice entier du sac). Un sac received = false est encore en route : ne le compte pas comme disponible.
 - Une vente payment_received = false n'est pas encore encaissée. N'en fais pas un problème et ne parle jamais de retard.
-- Argent à encaisser : reprends argent_a_encaisser_eur (les mêmes totaux que la page de Kōdo), n'additionne pas les ventes toi-même.
+- Argent à encaisser : reprends argent_a_encaisser_eur (les mêmes totaux que la page de Kōdo), n'additionne pas les ventes toi-même. Une vente « à gérer » compte quand même dans l'argent dispo, sauf si elle est dans pas_compte_dans_l_argent_dispo.
 - Ne cite et ne compte jamais deux fois le même sac : objectifs_7_jours reprend des sacs déjà listés ailleurs.
 - Cadenas : prends les ventes et la durée du stock sur la même période. Ils comptent dans l'argent des commandes : cite cadenas_prevus à côté des sacs quand tu parles d'une commande à payer.
 - Appuie-toi d'abord sur le plan et les commandes en cours : prochaine commande, sacs à vendre avant la date limite, bénéfice par commande.
@@ -233,10 +244,13 @@ const ANALYSE_GUIDE = `MODE ANALYSE (lecture seule) : tu n'as aucun outil et tu 
 - Pas de crédit ni d'achat à intérêts. Pas de tableau, pas de titre avec #.`;
 
 // Chiffres calculés côté serveur : le modèle les commente, il ne les recalcule pas.
-function bizStats(ctx) {
+function bizStats(ctx, reposts) {
   const now = Date.now(), DAY = 86400000, num = v => parseFloat(v) || 0, r = Math.round;
   const age = d => d ? Math.floor((now - new Date(d).getTime()) / DAY) : null;
   const part = b => b.partner ? 0.5 : 1;
+  // Annonce renouvelée : le compteur repart à la date du repost, la 1re mise en ligne reste connue
+  const rp = Object.fromEntries((Array.isArray(reposts) ? reposts : []).filter(x => x && x.id && !isNaN(new Date(x.renouvelee_le))).map(x => [x.id, x]));
+  const debut = b => b.listed_at || b.created_at, depuis = b => rp[b.id] && new Date(rp[b.id].renouvelee_le) > new Date(debut(b)) ? rp[b.id].renouvelee_le : debut(b);
   const avg = a => a.length ? r(a.reduce((x, y) => x + y, 0) / a.length) : null;
   const nom = b => `${b.model || ''} ${(b.variant || '').replace(/\(.*?\)/g, '')}`.replace(/\s+/g, ' ').trim();
   const med = a => { if (!a.length) return null; const x = [...a].sort((p, q) => p - q), m = x.length >> 1; return r(x.length % 2 ? x[m] : (x[m - 1] + x[m]) / 2); };
@@ -270,7 +284,7 @@ function bizStats(ctx) {
     par_famille: Object.entries(M).map(([f, m]) => ({ famille: f, vendus: m.benef.length, benef_moyen_par_sac_eur: peu(avg(m.benef), m.benef), marge_mediane_pct_du_cout: peu(med(m.pct), m.pct), jours_moyens_en_ligne: peu(avg(m.jours), m.jours), en_ligne: m.en_ligne, a_publier: m.a_publier, en_route: m.en_route, reparation: m.reparation, argent_bloque_eur: r(m.argent_bloque) })).sort((x, y) => y.vendus - x.vendus),
     benef_sacs_deja_vendus_par_mois_d_achat_eur: Object.fromEntries(Object.entries(achat).sort().map(([k, v]) => [k, r(v)])),
     benef_sacs_par_mois_de_vente_eur: Object.fromEntries(Object.entries(mois).sort().map(([k, v]) => [k, r(v)])),
-    sacs_en_ligne: sacs.filter(b => b.status === 'listed' && !b.unavailable).map(b => ({ sac: nom(b), jours: age(b.listed_at || b.created_at), prix: num(b.listed_price), cout: num(b.buy_price), partenaire: !!b.partner })).sort((x, y) => y.jours - x.jours),
+    sacs_en_ligne: sacs.filter(b => b.status === 'listed' && !b.unavailable).map(b => ({ sac: nom(b), jours: age(depuis(b)), ...(rp[b.id] ? { annonce_renouvelee_fois: rp[b.id].fois, jours_depuis_la_1re_mise_en_ligne: age(debut(b)) } : {}), prix: num(b.listed_price), cout: num(b.buy_price), partenaire: !!b.partner })).sort((x, y) => y.jours - x.jours),
     sacs_chez_ali_pas_en_ligne: sacs.filter(b => b.status === 'stock' && b.received !== false).map(b => ({ sac: nom(b), jours: age(b.created_at), cible: num(b.target_price), reparation: b.unavailable ? (b.unavailable_reason || true) : false })),
     ventes_sacs_a_gerer: attente.filter(b => age(b.sold_at) > 10).map(ligne),
     ventes_sacs_a_encaisser: attente.filter(b => age(b.sold_at) <= 10).map(ligne),
@@ -350,7 +364,7 @@ async function handler(req, res) {
       message = `Écris l'annonce de ce sac à partir des ${images.length} photo(s).\nFiche Kōdo : ${JSON.stringify(listingBag)}${message ? `\nNote d'Ali : ${message}` : ''}`;
     }
     const shown = message;
-    if (mode === 'analyse') message = `${message}\n\nChiffres calculés par Kōdo (${today()}) :\n${JSON.stringify(bizStats(ctx))}`;
+    if (mode === 'analyse') message = `${message}\n\nChiffres calculés par Kōdo (${today()}) :\n${JSON.stringify(bizStats(ctx, body.brief && body.brief.annonces_renouvelees))}`;
     let rules = ctx._rules;
     if (rules && !rules.length) { await safe(q('/rest/v1/ceo_rules', { method: 'POST', body: DEFAULT_RULES.map(rule => ({ rule })) }), null); rules = DEFAULT_RULES.map(rule => ({ rule })); }
     const ruleTexts = (rules || DEFAULT_RULES.map(rule => ({ rule }))).map(r => r.rule);
