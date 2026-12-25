@@ -1,5 +1,8 @@
 // Kōdo · agent CEO (fonction serverless Vercel)
 // POST /api/ceo  { message, images?: [{media_type, data}] }  — en-tête Authorization: Bearer <jeton Supabase>
+// stream: true  → réponse en direct, une ligne JSON par événement : {t: texte} {n: nouveau paragraphe} {ui: action à l'écran} {a: modification faite} {done, reply, actions, ask} {error}
+// dry: true    → essai : la réponse est vraie, rien n'est écrit (ni données, ni journal)
+// voice: true   → conversation à la voix : réponses courtes, rien n'est modifié sans un « oui » d'Ali
 // Variables d'environnement Vercel : ANTHROPIC_API_KEY (obligatoire), ANTHROPIC_MODEL (optionnel)
 
 const SB_URL = process.env.SUPABASE_URL || 'https://xovjdmkoyasjwigrlhrq.supabase.co';
@@ -112,6 +115,30 @@ const TOOLS = [
   { name: 'add_rule', description: "Mémorise une règle permanente donnée par Ali.", input_schema: { type: 'object', properties: { rule: { type: 'string' } }, required: ['rule'] } },
   { name: 'queue_agent_job', description: "Met une tâche en file pour un agent qui tourne dans Cowork (navigateur d'Ali) : 'sourcing' (analyse Aucnet, favoris), 'tracking' (lire le suivi DHL), 'research' (étude de prix Vestiaire).", input_schema: { type: 'object', properties: { kind: { type: 'string', enum: ['sourcing', 'tracking', 'research'] }, payload: { type: 'object' } }, required: ['kind'] } }
 ];
+
+// Outils d'écran : exécutés par la page, ils ne modifient aucune donnée
+const PAGES = ['tableau_de_bord', 'commandes', 'stock', 'treso', 'objectifs', 'taches', 'cadenas', 'sourcing', 'stats', 'calculs', 'generateur', 'flux', 'ecom', 'ecom_commandes', 'ecom_produits', 'ecom_pub', 'ecom_split', 'ecom_taches', 'ecom_connexions', 'global'];
+const UI_TOOLS = [
+  { name: 'open_page', description: "Ouvre une page de Kōdo sur l'écran d'Ali. Ne modifie rien. commandes = commandes à venir, budgets et argent disponible ; stock = sacs ; treso = compte et argent à payer.", input_schema: { type: 'object', properties: { page: { type: 'string', enum: PAGES } }, required: ['page'] } },
+  { name: 'show_bag', description: "Montre un sac à l'écran : ouvre le stock et le met en évidence. Ne modifie rien.", input_schema: { type: 'object', properties: { bag_id: { type: 'string' } }, required: ['bag_id'] } },
+  { name: 'simulate_order', description: "Montre à l'écran l'argent disponible pour une commande, avec des sacs vendus en plus ou un autre rythme de cadenas. C'est une simulation : ne modifie rien.", input_schema: { type: 'object', properties: { order_date: { type: 'string', description: 'Date de paiement YYYY-MM-DD. Vide = prochaine commande.' }, extra_bags: { type: 'integer', minimum: 0, maximum: 20 }, padlocks_per_day: { type: 'integer', minimum: 0, maximum: 12 } } } }
+];
+const UI_NAMES = new Set(UI_TOOLS.map(t => t.name));
+
+// À la voix, la dictée peut mal entendre : une modification ne passe que si Ali vient de dire oui à une question
+const YES = /^\s*(?:(?:euh|bah|ben|ah|bon)[ ,]+)*(?:oui|ouais|ouai|ouaip|yes|yep|ok|okay|vas[- ]?y|go|c['’ ]?est (?:bon|ça|exact|parfait)|exact(?:ement)?|parfait|d['’ ]?accord|je confirme|confirmé?|valide|note[- ]?(?:le|la|les|ça)?|enregistre|fais[- ]le|carrément|bien s[uû]r|absolument|nickel)(?![a-zà-ÿ])/i;
+const NOT = /(?:^|[\s,.])(?:non|annule|attends|laisse tomber|pas (?:ça|celui|celle|encore|maintenant|du tout)|c['’ ]est pas)(?![a-zà-ÿ])/i;
+const saidYes = (message, last) => /\?\s*$/.test(last || '') && YES.test(message) && !NOT.test(message);
+
+const VOICE_GUIDE = `MODE VOIX : tu parles avec Ali en direct, comme au téléphone. Ta réponse est lue à voix haute pendant qu'il fait autre chose. Ces consignes priment sur le format demandé plus haut.
+- Une à trois phrases courtes, la réponse en premier. Pas de liste, pas de gras, pas d'emoji, pas de parenthèses, pas d'abréviation : écris « jeudi 7 janvier », « zéro sur quatre ».
+- Montants arrondis à l'euro, deux au maximum par réponse, sauf s'il demande le détail.
+- Son message vient de la dictée : des mots peuvent être mal compris (« papion » pour Papillon, « spidi » pour Speedy, « quipal » pour Keepall). Retrouve le sens avec ses données. Si tu hésites entre deux sacs ou deux montants, demande lequel.
+- Avant tout outil qui modifie Kōdo, redis en une phrase ce que tu vas enregistrer, avec le nom et le montant, et finis par « je le note ? ». N'appelle l'outil qu'après son oui. S'il corrige, reformule et redemande. Cette règle remplace « sans redemander si l'info est claire ».
+- Quand c'est plus clair en le voyant, utilise open_page, show_bag ou simulate_order et dis en une phrase ce qu'il regarde. Ces trois outils ne modifient rien : pas besoin de demander.
+- « Et si je vends N sacs de plus » : simulate_order, avec les chiffres de « simulations » du plan, sans les recalculer.
+- Une analyse à la voix : 90 mots au maximum, trois points enchaînés à l'oral (d'abord, ensuite, enfin).`;
+const UI_GUIDE = `Écran : tu peux montrer une page, un sac ou une simulation avec open_page, show_bag et simulate_order. Sers-t'en quand Ali demande à voir quelque chose ou pose une question « et si… ». Ils ne modifient rien.`;
 
 const SHIP_STEPS = [['Gagné aux enchères', 'manuel'], ['Payé · chez Sandy', 'manuel'], ['Pris en charge DHL', 'auto'], ['En transit · hub', 'auto'], ['Dédouanement', 'auto'], ['Livré', 'auto']];
 
@@ -348,7 +375,46 @@ async function callClaude(body) {
   return data;
 }
 
+// Réglages selon l'usage : à la voix on veut les premiers mots tout de suite. Refusés par un modèle ? On repart sans.
+const TUNE = { voice: { ...(MODEL === 'claude-sonnet-5-5' ? { thinking: { type: 'between_tools' } } : {}), output_config: { effort: 'low' } }, chat: { output_config: { effort: 'medium' } }, analyse: {} };
+async function streamOnce(body, onText) {
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+    body: JSON.stringify({ ...body, stream: true })
+  });
+  if (!r.ok) { const d = await r.json().catch(() => ({})); throw Object.assign(new Error((d.error && d.error.message) || `Anthropic ${r.status}`), { status: r.status }); }
+  const dec = new TextDecoder(), blocks = []; let buf = '', stop = null;
+  for await (const chunk of r.body) {
+    buf += dec.decode(chunk, { stream: true }).replace(/\r/g, '');
+    let i;
+    while ((i = buf.indexOf('\n\n')) >= 0) {
+      const line = buf.slice(0, i).split('\n').find(l => l.startsWith('data:')); buf = buf.slice(i + 2);
+      if (!line) continue;
+      const ev = JSON.parse(line.slice(5)), b = blocks[ev.index], d = ev.delta || {};
+      if (ev.type === 'content_block_start') blocks[ev.index] = { ...ev.content_block, _json: '', _open: true };
+      else if (ev.type === 'content_block_delta' && b) {
+        if (d.type === 'text_delta') { b.text += d.text; onText(d.text); }
+        else if (d.type === 'input_json_delta') b._json += d.partial_json;
+        else if (d.type === 'thinking_delta') b.thinking = (b.thinking || '') + d.thinking;
+        else if (d.type === 'signature_delta') b.signature = (b.signature || '') + d.signature;
+      } else if (ev.type === 'content_block_stop' && b) { if (b.type === 'tool_use') b.input = b._json ? JSON.parse(b._json) : {}; b._open = false; }
+      else if (ev.type === 'message_delta') stop = d.stop_reason || stop;
+      else if (ev.type === 'error') throw new Error((ev.error && ev.error.message) || 'Réponse coupée');
+    }
+  }
+  // un bloc jamais terminé n'est ni exécuté ni renvoyé
+  return { stop_reason: stop, content: blocks.filter(b => b && !b._open && !(b.type === 'text' && !b.text)).map(({ _json, _open, ...b }) => b) };
+}
+async function streamClaude(body, tune, onText) {
+  try { return await streamOnce({ ...body, ...tune }, onText); }
+  catch (e) { if (e.status !== 400 || !Object.keys(tune).length || !/thinking|effort|output_config/i.test(e.message)) throw e; Object.keys(tune).forEach(k => delete tune[k]); return streamOnce(body, onText); }
+}
+const cached = text => [{ type: 'text', text, cache_control: { type: 'ephemeral' } }];
+const subOf = token => { try { return JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()).sub || null; } catch { return null; } };
+
 module.exports = handler;
+module.exports.saidYes = saidYes;
 module.exports.bizStats = bizStats;
 module.exports.duoTasks = duoTasks;
 async function handler(req, res) {
@@ -357,19 +423,24 @@ async function handler(req, res) {
   const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
   if (!token) { res.status(401).json({ error: 'Non connecté' }); return; }
   try {
+    const q = sb(token), sub = subOf(token);
+    const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+    // les données se chargent pendant la vérification du compte ; elles ne servent que si le compte est bon
+    const early = sub && body.mode !== 'ping' ? loadContext(q, sub).catch(() => null) : null;
     const ur = await fetch(`${SB_URL}/auth/v1/user`, { headers: { apikey: SB_KEY, Authorization: `Bearer ${token}` } });
     if (!ur.ok) { res.status(401).json({ error: 'Session expirée, reconnecte-toi' }); return; }
     const user = await ur.json();
-    const q = sb(token);
-    const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
     const mode = body.mode === 'listing' || body.mode === 'analyse' ? body.mode : 'chat';
+    const stream = body.stream === true, voice = stream && body.voice === true, warm = body.mode === 'warm';
+    // test du direct : trois lignes espacées, sans IA ni écriture
+    if (body.mode === 'ping') { live(res); for (let i = 0; i < 3; i++) { send(res, { t: String(i) }); await new Promise(r => setTimeout(r, 400)); } send(res, { done: 1 }); res.end(); return; }
     const bagId = body.bag_id ? String(body.bag_id) : null;
     let message = String(body.message || '').slice(0, 6000);
     const images = Array.isArray(body.images) ? body.images.slice(0, 8) : [];
-    if (!message && !images.length) { res.status(400).json({ error: 'Message vide' }); return; }
+    if (!message && !images.length && !warm) { res.status(400).json({ error: 'Message vide' }); return; }
 
-    const brief = body.brief && typeof body.brief === 'object' ? JSON.stringify(body.brief).slice(0, 14000) : '';
-    const ctx = await loadContext(q, user.id);
+    const brief = body.brief && typeof body.brief === 'object' ? JSON.stringify(body.brief).slice(0, 18000) : '';
+    const ctx = (early && user.id === sub && await early) || await loadContext(q, user.id);
     let listingBag = null;
     if (mode === 'listing') {
       listingBag = (ctx.sacs || []).find(b => b.id === bagId) || null;
@@ -384,6 +455,11 @@ async function handler(req, res) {
     if (rules && !rules.length) { await safe(q('/rest/v1/ceo_rules', { method: 'POST', body: DEFAULT_RULES.map(rule => ({ rule })) }), null); rules = DEFAULT_RULES.map(rule => ({ rule })); }
     const ruleTexts = (rules || DEFAULT_RULES.map(rule => ({ rule }))).map(r => r.rule);
 
+    // Ali commence à parler : on met ses données en mémoire côté IA, la vraie question ira plus vite
+    if (warm) {
+      await callClaude({ model: MODEL, max_tokens: 0, ...TUNE.voice, system: cached(systemPrompt(ctx, ruleTexts, brief) + '\n\n' + VOICE_GUIDE), tools: [...TOOLS, ...UI_TOOLS], messages: [{ role: 'user', content: 'prêt' }] }).then(o => ({ ok: true, usage: o.usage }), e => ({ ok: false, error: e.message })).then(o => res.status(200).json(o)); return;
+    }
+
     const history = [];
     (ctx._journal || []).forEach(j => {
       const role = j.role === 'ceo' ? 'assistant' : 'user';
@@ -397,6 +473,7 @@ async function handler(req, res) {
     const messages = [...(mode === 'listing' ? [] : history), { role: 'user', content: userContent }];
     const actions = [];
     let reply = '';
+    if (stream && mode !== 'listing') { await direct({ res, q, user, ctx, ruleTexts, brief, mode, voice, dry: body.dry === true, messages, history, message, shown, images, actions }); return; }
     for (let round = 0; round < MAX_ROUNDS; round++) {
       const out = await callClaude({ model: MODEL, max_tokens: 4000, system: systemPrompt(ctx, ruleTexts, mode === 'listing' ? '' : brief) + (mode === 'listing' ? '\n\n' + LISTING_GUIDE : mode === 'analyse' ? '\n\n' + ANALYSE_GUIDE : ''), ...(mode === 'analyse' ? {} : { tools: TOOLS }), messages });
       messages.push({ role: 'assistant', content: out.content });
@@ -416,6 +493,49 @@ async function handler(req, res) {
     await safe(q('/rest/v1/ceo_journal', { method: 'POST', body: [{ role: 'user', content: userLog || '(photos)', actions: [] }, { role: 'ceo', content: reply || '(actions effectuées)', actions }] }), null);
     res.status(200).json({ reply, actions });
   } catch (e) {
+    if (res.headersSent) { send(res, { error: e.message || String(e) }); res.end(); return; }
     res.status(500).json({ error: e.message || String(e) });
   }
+}
+
+/* ---- réponse en direct ---- */
+function live(res) {
+  res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no' });
+  if (res.flushHeaders) res.flushHeaders();
+}
+const send = (res, o) => { res.write(JSON.stringify(o) + '\n'); };
+async function direct({ res, q, user, ctx, ruleTexts, brief, mode, voice, dry, messages, history, message, shown, images, actions }) {
+  const last = history.length ? history[history.length - 1].content : '';
+  const ok = !dry && (!voice || saidYes(shown, last)), tune = { ...TUNE[voice ? 'voice' : mode === 'analyse' ? 'analyse' : 'chat'] };
+  const system = cached(systemPrompt(ctx, ruleTexts, brief) + (mode === 'analyse' ? '\n\n' + ANALYSE_GUIDE : '') + (voice ? '\n\n' + VOICE_GUIDE : mode === 'analyse' ? '' : '\n\n' + UI_GUIDE));
+  const tools = mode === 'analyse' ? {} : { tools: [...TOOLS, ...UI_TOOLS] };
+  live(res);
+  let reply = '', held = false;
+  const parts = [];
+  for (let round = 0; round < MAX_ROUNDS; round++) {
+    if (round && parts.length) send(res, { n: 1 });
+    const out = await streamClaude({ model: MODEL, max_tokens: 4000, system, ...tools, messages }, tune, t => send(res, { t }));
+    messages.push({ role: 'assistant', content: out.content });
+    const uses = out.content.filter(c => c.type === 'tool_use'), text = out.content.filter(c => c.type === 'text').map(c => c.text).join('\n').trim();
+    if (text) { parts.push(text); reply = text; }
+    if (out.stop_reason !== 'tool_use' || !uses.length) break;
+    const results = [];
+    for (const u of uses) {
+      let r;
+      if (UI_NAMES.has(u.name)) { send(res, { ui: { name: u.name, input: u.input || {} } }); r = { ok: true, summary: "Affiché sur l'écran d'Ali" }; }
+      else if (!ok) { held = true; r = { ok: false, summary: "Rien n'est enregistré : Ali n'a pas encore dit oui. Redis en une phrase ce que tu vas noter et demande « je le note ? »." }; }
+      else {
+        try { r = await runTool(q, user.id, u.name, u.input || {}); } catch (e) { r = { ok: false, summary: `Erreur : ${e.message}` }; }
+        const a = { tool: u.name, ...r }; actions.push(a); send(res, { a });
+      }
+      results.push({ type: 'tool_result', tool_use_id: u.id, content: JSON.stringify(r), is_error: !r.ok });
+    }
+    messages.push({ role: 'user', content: results });
+  }
+  if (voice) reply = parts.join('\n');
+  const ask = voice && /\?\s*$/.test(reply) && (held || /\bje (?:le |la |les |l['’])?(?:note|marque|enregistre|mets|passe|ajoute|valide|retire|change|crée)/i.test(reply));
+  const userLog = (images.length ? `[${images.length} photo${images.length > 1 ? 's' : ''}] ` : '') + shown;
+  if (!dry) await safe(q('/rest/v1/ceo_journal', { method: 'POST', body: [{ role: 'user', content: userLog || '(photos)', actions: [] }, { role: 'ceo', content: reply || '(actions effectuées)', actions }] }), null);
+  send(res, { done: 1, reply, actions, ask });
+  res.end();
 }
