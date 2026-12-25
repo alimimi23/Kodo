@@ -8,7 +8,7 @@
 const SB_URL = process.env.SUPABASE_URL || 'https://xovjdmkoyasjwigrlhrq.supabase.co';
 const SB_KEY = process.env.SUPABASE_ANON_KEY || 'sb_publishable_E_AzWR0KdYNaw6oBC5-l-g_F8R0sBPw';
 const MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5';
-const VOICE_MODEL = process.env.ANTHROPIC_VOICE_MODEL || MODEL;
+const VOICE_MODEL = process.env.ANTHROPIC_VOICE_MODEL || 'claude-haiku-5-5'; // à la voix, la vitesse compte ; un « oui » qui modifie repasse par MODEL
 const MAX_ROUNDS = 8;
 
 const DEFAULT_RULES = [
@@ -132,14 +132,14 @@ const NOT = /(?:^|[\s,.])(?:non|annule|attends|laisse tomber|pas (?:ça|celui|ce
 const saidYes = (message, last) => /\?\s*$/.test(last || '') && YES.test(message) && !NOT.test(message);
 
 const VOICE_GUIDE = `MODE VOIX : tu parles avec Ali en direct, comme au téléphone. Ta réponse est lue à voix haute pendant qu'il fait autre chose. Ces consignes priment sur le format demandé plus haut.
-- Une à trois phrases courtes, la réponse en premier. Pas de liste, pas de gras, pas d'emoji, pas de parenthèses, pas d'abréviation : écris « jeudi 7 janvier », « zéro sur quatre ».
-- Montants arrondis à l'euro, deux au maximum par réponse, sauf s'il demande le détail.
+- Une ou deux phrases, 35 mots au maximum, la réponse en premier. Plus long seulement s'il demande le détail. Pas de liste, pas de gras, pas d'emoji, pas de parenthèses, pas d'abréviation : écris « jeudi 7 janvier », « zéro sur quatre ».
+- Donne le montant exact de Kōdo, en chiffres : « 1 250 euros », jamais « environ » quand tu as le chiffre. Deux montants au maximum par réponse, sauf s'il demande le détail.
 - Son message vient de la dictée : des mots peuvent être mal compris (« papion » pour Papillon, « spidi » pour Speedy, « quipal » pour Keepall). Retrouve le sens avec ses données. Si tu hésites entre deux sacs ou deux montants, demande lequel.
 - Avant tout outil qui modifie Kōdo, redis en une phrase ce que tu vas enregistrer, avec le nom et le montant, et finis par « je le note ? ». N'appelle l'outil qu'après son oui. S'il corrige, reformule et redemande. Cette règle remplace « sans redemander si l'info est claire ».
-- Quand c'est plus clair en le voyant, utilise open_page, show_bag ou simulate_order et dis en une phrase ce qu'il regarde. Ces trois outils ne modifient rien : pas besoin de demander.
+- Quand c'est plus clair en le voyant, utilise open_page, show_bag ou simulate_order. Ces trois outils ne modifient rien : pas besoin de demander. Écris d'abord ta réponse complète, puis appelle l'outil dans le même message : tu n'auras pas de second tour. N'annonce pas que tu affiches quelque chose, il le voit.
 - « Et si je vends N sacs de plus » : simulate_order, avec les chiffres de « simulations » du plan, sans les recalculer.
 - Une analyse à la voix : 90 mots au maximum, trois points enchaînés à l'oral (d'abord, ensuite, enfin).`;
-const UI_GUIDE = `Écran : tu peux montrer une page, un sac ou une simulation avec open_page, show_bag et simulate_order. Sers-t'en quand Ali demande à voir quelque chose ou pose une question « et si… ». Ils ne modifient rien.`;
+const UI_GUIDE = `Écran : tu peux montrer une page, un sac ou une simulation avec open_page, show_bag et simulate_order. Sers-t'en quand Ali demande à voir quelque chose ou pose une question « et si… ». Ils ne modifient rien. Écris d'abord ta réponse complète, puis appelle l'outil dans le même message.`;
 
 const SHIP_STEPS = [['Gagné aux enchères', 'manuel'], ['Payé · chez Sandy', 'manuel'], ['Pris en charge DHL', 'auto'], ['En transit · hub', 'auto'], ['Dédouanement', 'auto'], ['Livré', 'auto']];
 
@@ -377,8 +377,8 @@ async function callClaude(body) {
 }
 
 // Réglages selon l'usage : à la voix on veut les premiers mots tout de suite. Refusés par un modèle ? On repart sans.
-const tuneFor = (kind, model) => kind === 'voice' ? { ...(model === 'claude-sonnet-5-5' ? { thinking: { type: 'between_tools' } } : {}), output_config: { effort: 'low' } } : kind === 'chat' ? { output_config: { effort: 'medium' } } : {};
-const pickModel = (body, voice) => body.dry === true && /^claude-[a-z0-9-]+$/.test(body.model || '') ? body.model : voice ? VOICE_MODEL : MODEL;
+const tuneFor = (kind, model) => kind === 'voice' ? { ...(model === 'claude-sonnet-5-5' ? { thinking: { type: 'between_tools' } } : /haiku-5/.test(model) ? { thinking: { type: 'disabled' } } : {}), output_config: { effort: 'low' } } : kind === 'chat' ? { output_config: { effort: 'medium' } } : {};
+const pickModel = (body, fast) => body.dry === true && /^claude-[a-z0-9-]+$/.test(body.model || '') ? body.model : fast ? VOICE_MODEL : MODEL;
 async function streamOnce(body, onText) {
   const r = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
@@ -476,7 +476,7 @@ async function handler(req, res) {
     const messages = [...(mode === 'listing' ? [] : history), { role: 'user', content: userContent }];
     const actions = [];
     let reply = '';
-    if (stream && mode !== 'listing') { await direct({ res, q, user, ctx, ruleTexts, brief, mode, voice, dry: body.dry === true, model: pickModel(body, voice), messages, history, message, shown, images, actions }); return; }
+    if (stream && mode !== 'listing') { await direct({ res, q, user, ctx, ruleTexts, brief, mode, voice, dry: body.dry === true, model: pickModel(body, voice && mode === 'chat' && !saidYes(shown, history.length ? history[history.length - 1].content : '')), messages, history, message, shown, images, actions }); return; }
     for (let round = 0; round < MAX_ROUNDS; round++) {
       const out = await callClaude({ model: MODEL, max_tokens: 4000, system: systemPrompt(ctx, ruleTexts, mode === 'listing' ? '' : brief) + (mode === 'listing' ? '\n\n' + LISTING_GUIDE : mode === 'analyse' ? '\n\n' + ANALYSE_GUIDE : ''), ...(mode === 'analyse' ? {} : { tools: TOOLS }), messages });
       messages.push({ role: 'assistant', content: out.content });
@@ -509,7 +509,8 @@ function live(res) {
 const send = (res, o) => { res.write(JSON.stringify(o) + '\n'); };
 async function direct({ res, q, user, ctx, ruleTexts, brief, mode, voice, dry, model, messages, history, message, shown, images, actions }) {
   const last = history.length ? history[history.length - 1].content : '';
-  const ok = !dry && (!voice || saidYes(shown, last)), tune = tuneFor(mode === 'analyse' && !voice ? 'analyse' : voice ? 'voice' : 'chat', model), use = [];
+  const ok = !dry && (!voice || saidYes(shown, last)), use = [];
+  let tune = tuneFor(mode === 'analyse' ? 'analyse' : voice ? 'voice' : 'chat', model);
   const system = cached(systemPrompt(ctx, ruleTexts, brief) + (mode === 'analyse' ? '\n\n' + ANALYSE_GUIDE : '') + (voice ? '\n\n' + VOICE_GUIDE : mode === 'analyse' ? '' : '\n\n' + UI_GUIDE));
   const tools = mode === 'analyse' ? {} : { tools: [...TOOLS, ...UI_TOOLS] };
   live(res);
@@ -517,7 +518,13 @@ async function direct({ res, q, user, ctx, ruleTexts, brief, mode, voice, dry, m
   const parts = [];
   for (let round = 0; round < MAX_ROUNDS; round++) {
     if (round && parts.length) send(res, { n: 1 });
-    const out = await streamClaude({ model, max_tokens: 4000, system, ...tools, messages }, tune, t => send(res, { t }));
+    let sent = false;
+    const ask1 = () => streamClaude({ model, max_tokens: 4000, system, ...tools, messages }, tune, t => { sent = true; send(res, { t }); });
+    const out = await ask1().catch(e => {
+      // modèle rapide indisponible : on repart avec le modèle habituel
+      if (round || sent || model === MODEL || ![400, 403, 404].includes(e.status)) throw e;
+      model = MODEL; tune = tuneFor(voice ? 'voice' : 'chat', model); return ask1();
+    });
     messages.push({ role: 'assistant', content: out.content }); use.push(out.usage);
     const uses = out.content.filter(c => c.type === 'tool_use'), text = out.content.filter(c => c.type === 'text').map(c => c.text).join('\n').trim();
     if (text) { parts.push(text); reply = text; }
@@ -533,6 +540,8 @@ async function direct({ res, q, user, ctx, ruleTexts, brief, mode, voice, dry, m
       }
       results.push({ type: 'tool_result', tool_use_id: u.id, content: JSON.stringify(r), is_error: !r.ok });
     }
+    // il a déjà répondu et n'a fait que montrer l'écran : pas de second aller-retour
+    if (text && uses.every(u => UI_NAMES.has(u.name))) break;
     messages.push({ role: 'user', content: results });
   }
   if (voice) reply = parts.join('\n');
