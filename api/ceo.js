@@ -192,10 +192,10 @@ const LISTING_GUIDE = `MODE ANNONCE : Ali envoie les photos d'un sac de son stoc
 
 Exactitude d'abord :
 - Le sac est celui indiqué (fiche Kōdo fournie). Vérifie que les photos correspondent bien à ce modèle, cette taille et cette toile. Si ce n'est pas le cas, ne rédige pas : utilise escalate_to_claude et explique en une ligne.
-- Dimensions : utilise en priorité celles de la fiche Kōdo. Sinon, uniquement ce tableau (L × H × P, cm) : Speedy 25 : 25×19×15 · Speedy 30 : 30×21×17 · Speedy 35 : 35×23×18 · Neverfull PM : 29×21×12 · Neverfull MM : 32×29×17 · Neverfull GM : 39×32×19 · Keepall 45 / Bandoulière 45 : 45×27×20 · Keepall 50 : 50×29×22 · Keepall 55 : 55×31×24 · Keepall 60 : 60×33×26 · Papillon 26 : 26×15×15 · Papillon 30 : 30×15×15 · Alma PM : 32×25×16. Si le modèle n'y est pas et que Kōdo n'a pas de dimensions : n'invente pas, écris « Dimensions : [à vérifier] » et utilise escalate_to_claude.
+- Dimensions : utilise en priorité celles de la fiche Kōdo. Sinon, uniquement ce tableau (L × H × P, cm) : Speedy 25 : 25×19×15 · Speedy 30 : 30×21×17 · Speedy 35 : 35×23×18 · Neverfull PM : 29×21×12 · Neverfull MM : 32×29×17 · Neverfull GM : 39×32×19 · Keepall 45 / Bandoulière 45 : 45×27×20 · Keepall 50 : 50×29×22 · Keepall 55 : 55×31×24 · Keepall 60 : 60×33×26 · Papillon 26 : 26×15×15 · Papillon 30 : 30×15×15 · Alma PM : 32×25×16. Si le modèle n'y est pas et que Kōdo n'a pas de dimensions : n'invente pas, laisse la ligne Dimensions de côté et utilise escalate_to_claude. Écris les dimensions avec « x », jamais « × ».
 - Code date / n° de série : seulement s'il est dans la fiche, dans la note d'Ali ou lisible sur une photo. Sinon, ne l'écris pas.
 - Défauts : uniquement ce qui se voit vraiment sur les photos (craquelures, coins, passepoil, taches, intérieur, quincaillerie, odeur seulement si Ali la mentionne). N'en invente pas et n'en cache pas.
-- Dès qu'un point est incertain : escalate_to_claude, puis livre quand même l'annonce avec [à vérifier] à l'endroit concerné.
+- Dès qu'un point est incertain : escalate_to_claude, puis livre quand même l'annonce sans parler du doute dedans : mets-le tout à la fin, après « Prix Vestiaire », sur une ligne « À vérifier : … ». Jamais de crochets dans le texte à copier.
 
 Format exact de la réponse (sobre, quasi aucun emoji, pas de longs paragraphes) :
 **Titre Vinted**
@@ -206,19 +206,74 @@ Louis Vuitton <Modèle> en toile <toile>.
 Le sac est authentique, la vérification Vinted est disponible !
 <1-2 phrases d'état : état général, anses/cuir, zip, intérieur, tenue de forme.>
 Défauts : <liste courte, séparée par des virgules>. Tout est visible en photo.
-Dimensions : <L × H × P> cm environ.
+Dimensions : <L x H x P> cm environ.
+📍 Remise en main propre possible sur Lille.
 <Code : … — seulement si connu>
 Envoi soigné sous 24 h.
-#louisvuitton #<modele> #<toile> #vintage #lv
+<2 ou 3 hashtags, différents d'une annonce à l'autre>
 
 **Prix** : <affiché> € affiché · ~<visé> € visé · minimum ~<min> €
 (visé = prix cible Kōdo ; affiché ≈ visé × 1,12 arrondi pour finir par 9 ; minimum ≈ visé − 6 % ; ajoute la marge par rapport au coût d'achat Kōdo)
 
 **Version Vestiaire**
 <3-4 lignes : modèle, état, défauts, dimensions, code si connu.>
+📍 Remise en main propre possible sur Lille.
 Prix Vestiaire : ~<visé × 1,25> € (Ali touche ~80 %).`;
 
-function systemPrompt(ctx, rules) {
+const ANALYSE_GUIDE = `MODE ANALYSE (lecture seule) : tu n'as aucun outil et tu ne modifies rien. Ne dis jamais que tu as mis Kōdo à jour. Ici tu peux dépasser 4 lignes, mais reste sous 220 mots.
+- Les « Chiffres calculés par Kōdo » joints au message font foi : utilise-les tels quels, ne les recalcule pas.
+- Commence par la conclusion en une phrase, puis 3 à 5 points numérotés, chacun avec un chiffre tiré des données et une action précise.
+- Bénéfice d'un sac = prix de vente − buy_price ; la part d'Ali est la moitié si partner = true (par_famille donne le bénéfice entier du sac). Un sac received = false est encore en route : ne le compte pas comme disponible.
+- Une vente payment_received = false n'est pas encore encaissée. N'en fais pas un problème et ne parle jamais de retard.
+- Appuie-toi d'abord sur le plan et les commandes en cours : prochaine commande, sacs à vendre avant la date limite, bénéfice par commande.
+- Si une donnée manque ou si l'échantillon est trop petit (moins de 3 ventes d'un modèle), dis-le au lieu de conclure.
+- Pas de crédit ni d'achat à intérêts. Pas de tableau, pas de titre avec #.`;
+
+// Chiffres calculés côté serveur : le modèle les commente, il ne les recalcule pas.
+function bizStats(ctx) {
+  const now = Date.now(), DAY = 86400000, num = v => parseFloat(v) || 0, r = Math.round;
+  const age = d => d ? Math.floor((now - new Date(d).getTime()) / DAY) : null;
+  const part = b => b.partner ? 0.5 : 1;
+  const avg = a => a.length ? r(a.reduce((x, y) => x + y, 0) / a.length) : null;
+  const nom = b => `${b.model || ''} ${(b.variant || '').replace(/\(.*?\)/g, '')}`.replace(/\s+/g, ' ').trim();
+  const med = a => { if (!a.length) return null; const x = [...a].sort((p, q) => p - q), m = x.length >> 1; return r(x.length % 2 ? x[m] : (x[m - 1] + x[m]) / 2); };
+  // Famille = Keepall, Speedy, Papillon… + toile : assez de ventes par ligne pour comparer
+  const famille = b => `${((b.model || '?').trim().split(/\s+/)[0])} ${/damier/i.test(b.variant || '') ? 'Damier' : 'Monogram'}`;
+  const sacs = ctx.sacs || [], M = {}, mois = {}, achat = {};
+  sacs.forEach(b => {
+    const m = M[famille(b)] = M[famille(b)] || { benef: [], pct: [], jours: [], en_ligne: 0, a_publier: 0, en_route: 0, reparation: 0, argent_bloque: 0 };
+    const buy = num(b.buy_price);
+    if (b.status === 'sold') {
+      const g = num(b.sold_price) - buy; m.benef.push(g);
+      if (buy) m.pct.push(g / buy * 100);
+      if (b.listed_at && b.sold_at) m.jours.push(Math.max(0, (new Date(b.sold_at) - new Date(b.listed_at)) / DAY));
+      const k = (b.sold_at || '').slice(0, 7); if (k) mois[k] = (mois[k] || 0) + g * part(b);
+      const ka = (b.created_at || '').slice(0, 7); if (ka) achat[ka] = (achat[ka] || 0) + g * part(b);
+    } else {
+      m.argent_bloque += b.partner ? 0 : buy;
+      if (b.unavailable) m.reparation++; else if (b.received === false) m.en_route++; else if (b.status === 'listed') m.en_ligne++; else m.a_publier++;
+    }
+  });
+  const c = ctx.cadenas || {}, jours = c.ventes_par_jour_35j || {};
+  const sur = n => Object.entries(jours).filter(([d]) => { const a = age(d); return a !== null && a >= 0 && a < n; }).reduce((t, [, v]) => t + v, 0);
+  const stockCad = (c.lots || []).reduce((t, l) => t + (l.current_qty || 0), 0);
+  const attente = sacs.filter(b => b.status === 'sold' && !b.payment_received);
+  const ligne = b => ({ sac: nom(b), prix: num(b.sold_price), jours_depuis_vente: age(b.sold_at), partenaire: !!b.partner });
+  const a = ctx.argent || {}, somme = l => r((l || []).filter(t => !t.is_paid).reduce((t, x) => t + num(x.amount), 0));
+  return {
+    par_famille: Object.entries(M).map(([f, m]) => ({ famille: f, vendus: m.benef.length, benef_moyen_par_sac_eur: avg(m.benef), marge_mediane_pct_du_cout: med(m.pct), jours_moyens_en_ligne: avg(m.jours), ventes_avec_delai_connu: m.jours.length, en_ligne: m.en_ligne, a_publier: m.a_publier, en_route: m.en_route, reparation: m.reparation, argent_bloque_eur: r(m.argent_bloque) })).sort((x, y) => y.vendus - x.vendus),
+    benef_sacs_deja_vendus_par_mois_d_achat_eur: Object.fromEntries(Object.entries(achat).sort().map(([k, v]) => [k, r(v)])),
+    benef_sacs_par_mois_de_vente_eur: Object.fromEntries(Object.entries(mois).sort().map(([k, v]) => [k, r(v)])),
+    sacs_en_ligne: sacs.filter(b => b.status === 'listed' && !b.unavailable).map(b => ({ sac: nom(b), jours: age(b.listed_at || b.created_at), prix: num(b.listed_price), cout: num(b.buy_price), partenaire: !!b.partner })).sort((x, y) => y.jours - x.jours),
+    sacs_chez_ali_pas_en_ligne: sacs.filter(b => b.status === 'stock' && b.received !== false).map(b => ({ sac: nom(b), jours: age(b.created_at), cible: num(b.target_price), reparation: b.unavailable ? (b.unavailable_reason || true) : false })),
+    ventes_sacs_a_gerer: attente.filter(b => age(b.sold_at) > 10).map(ligne),
+    ventes_sacs_a_encaisser: attente.filter(b => age(b.sold_at) <= 10).map(ligne),
+    cadenas: { vendus_7j: sur(7), vendus_14j: sur(14), vendus_30j: sur(30), stock: stockCad, jours_de_stock_au_rythme_14j: sur(14) ? r(stockCad / (sur(14) / 14)) : null },
+    argent: { compte: num(ctx.compte_bancaire), a_payer: somme(a.stock_a_payer), sorties_prevues: somme(a.sorties), sorties_perso: somme(a.sorties_perso_mensuelles), autres_entrees_attendues: somme(a.entrees_a_recevoir), objets_mesh_a_vendre: somme(a.mesh) }
+  };
+}
+
+function systemPrompt(ctx, rules, brief) {
   return `Tu es le CEO de Kōdo, le cerveau de l'équipe d'Ali : revente de sacs Louis Vuitton vintage achetés au Japon (Aucnet via Sandy) et revendus sur Vinted / Vestiaire, plus des cadenas LV, des objets perso « Mesh » et une petite boutique e-com.
 Tu reçois chaque demande d'Ali, tu lis ses données Kōdo ci-dessous, tu agis avec les outils, puis tu réponds en 1 à 4 lignes.
 
@@ -234,6 +289,12 @@ Base de connaissances (notes tenues à jour par Ali et Claude ; les données Kō
 ${(ctx._notes || []).map(n => `### ${n.title} (maj ${String(n.updated_at || '').slice(0, 10)})\n${n.content}`).join('\n\n') || '(vide)'}
 
 Quand Ali prend une décision durable (nouveau max, nouveau plan, prix de revente constaté), mets à jour la note concernée avec save_note.
+
+${brief ? `Plan et commandes en cours, calculés par Kōdo à l'instant (${ctx.date}). Ils priment sur les notes ci-dessus : le plan de décembre, les max d'enchère et le leasing voiture notés le 2 décembre 2026 sont dépassés.
+${brief}
+
+` : ''}Vocabulaire : ne dis jamais qu'une vente est « en retard ». Une vente non encaissée est « à encaisser » ; au-delà de 10 jours, elle est « à gérer » par Ali, sans alerte.
+Le bénéfice d'un mois se compte sur les achats de ce mois (nouvelles_commandes et anciennes_commandes_par_mois_d_achat). Pas de crédit, pas d'intérêts, pas de LOA. Bénéfice en % du coût, jamais du prix de vente.
 
 Règles d'Ali (toujours prioritaires) :
 ${rules.map(r => '- ' + r).join('\n')}
@@ -253,7 +314,9 @@ async function callClaude(body) {
   return data;
 }
 
-module.exports = async (req, res) => {
+module.exports = handler;
+module.exports.bizStats = bizStats;
+async function handler(req, res) {
   if (req.method !== 'POST') { res.status(405).json({ error: 'POST uniquement' }); return; }
   if (!process.env.ANTHROPIC_API_KEY) { res.status(500).json({ error: "ANTHROPIC_API_KEY manquante dans Vercel" }); return; }
   const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
@@ -264,12 +327,13 @@ module.exports = async (req, res) => {
     const user = await ur.json();
     const q = sb(token);
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
-    const mode = body.mode === 'listing' ? 'listing' : 'chat';
+    const mode = body.mode === 'listing' || body.mode === 'analyse' ? body.mode : 'chat';
     const bagId = body.bag_id ? String(body.bag_id) : null;
     let message = String(body.message || '').slice(0, 6000);
     const images = Array.isArray(body.images) ? body.images.slice(0, 8) : [];
     if (!message && !images.length) { res.status(400).json({ error: 'Message vide' }); return; }
 
+    const brief = body.brief && typeof body.brief === 'object' ? JSON.stringify(body.brief).slice(0, 14000) : '';
     const ctx = await loadContext(q, user.id);
     let listingBag = null;
     if (mode === 'listing') {
@@ -279,6 +343,8 @@ module.exports = async (req, res) => {
       listingBag = fiche[0] || listingBag;
       message = `Écris l'annonce de ce sac à partir des ${images.length} photo(s).\nFiche Kōdo : ${JSON.stringify(listingBag)}${message ? `\nNote d'Ali : ${message}` : ''}`;
     }
+    const shown = message;
+    if (mode === 'analyse') message = `${message}\n\nChiffres calculés par Kōdo (${today()}) :\n${JSON.stringify(bizStats(ctx))}`;
     let rules = ctx._rules;
     if (rules && !rules.length) { await safe(q('/rest/v1/ceo_rules', { method: 'POST', body: DEFAULT_RULES.map(rule => ({ rule })) }), null); rules = DEFAULT_RULES.map(rule => ({ rule })); }
     const ruleTexts = (rules || DEFAULT_RULES.map(rule => ({ rule }))).map(r => r.rule);
@@ -297,7 +363,7 @@ module.exports = async (req, res) => {
     const actions = [];
     let reply = '';
     for (let round = 0; round < MAX_ROUNDS; round++) {
-      const out = await callClaude({ model: MODEL, max_tokens: 4000, system: systemPrompt(ctx, ruleTexts) + (mode === 'listing' ? '\n\n' + LISTING_GUIDE : ''), tools: TOOLS, messages });
+      const out = await callClaude({ model: MODEL, max_tokens: 4000, system: systemPrompt(ctx, ruleTexts, mode === 'listing' ? '' : brief) + (mode === 'listing' ? '\n\n' + LISTING_GUIDE : mode === 'analyse' ? '\n\n' + ANALYSE_GUIDE : ''), ...(mode === 'analyse' ? {} : { tools: TOOLS }), messages });
       messages.push({ role: 'assistant', content: out.content });
       const uses = out.content.filter(c => c.type === 'tool_use');
       reply = out.content.filter(c => c.type === 'text').map(c => c.text).join('\n').trim() || reply;
@@ -311,10 +377,10 @@ module.exports = async (req, res) => {
       messages.push({ role: 'user', content: results });
     }
     if (mode === 'listing' && reply) await safe(q(`/rest/v1/bags?id=eq.${encodeURIComponent(bagId)}`, { method: 'PATCH', body: { listing_desc: reply, listing_desc_at: new Date().toISOString() } }), null);
-    const userLog = (mode === 'listing' ? `[annonce ${listingBag.model}] ` : '') + (images.length ? `[${images.length} photo${images.length > 1 ? 's' : ''}] ` : '') + message;
+    const userLog = (mode === 'listing' ? `[annonce ${listingBag.model}] ` : '') + (images.length ? `[${images.length} photo${images.length > 1 ? 's' : ''}] ` : '') + (mode === 'analyse' ? shown : message);
     await safe(q('/rest/v1/ceo_journal', { method: 'POST', body: [{ role: 'user', content: userLog || '(photos)', actions: [] }, { role: 'ceo', content: reply || '(actions effectuées)', actions }] }), null);
     res.status(200).json({ reply, actions });
   } catch (e) {
     res.status(500).json({ error: e.message || String(e) });
   }
-};
+}
