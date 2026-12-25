@@ -8,6 +8,7 @@
 const SB_URL = process.env.SUPABASE_URL || 'https://xovjdmkoyasjwigrlhrq.supabase.co';
 const SB_KEY = process.env.SUPABASE_ANON_KEY || 'sb_publishable_E_AzWR0KdYNaw6oBC5-l-g_F8R0sBPw';
 const MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5';
+const VOICE_MODEL = process.env.ANTHROPIC_VOICE_MODEL || MODEL;
 const MAX_ROUNDS = 8;
 
 const DEFAULT_RULES = [
@@ -376,7 +377,8 @@ async function callClaude(body) {
 }
 
 // Réglages selon l'usage : à la voix on veut les premiers mots tout de suite. Refusés par un modèle ? On repart sans.
-const TUNE = { voice: { ...(MODEL === 'claude-sonnet-5-5' ? { thinking: { type: 'between_tools' } } : {}), output_config: { effort: 'low' } }, chat: { output_config: { effort: 'medium' } }, analyse: {} };
+const tuneFor = (kind, model) => kind === 'voice' ? { ...(model === 'claude-sonnet-5-5' ? { thinking: { type: 'between_tools' } } : {}), output_config: { effort: 'low' } } : kind === 'chat' ? { output_config: { effort: 'medium' } } : {};
+const pickModel = (body, voice) => body.dry === true && /^claude-[a-z0-9-]+$/.test(body.model || '') ? body.model : voice ? VOICE_MODEL : MODEL;
 async function streamOnce(body, onText) {
   const r = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
@@ -384,7 +386,7 @@ async function streamOnce(body, onText) {
     body: JSON.stringify({ ...body, stream: true })
   });
   if (!r.ok) { const d = await r.json().catch(() => ({})); throw Object.assign(new Error((d.error && d.error.message) || `Anthropic ${r.status}`), { status: r.status }); }
-  const dec = new TextDecoder(), blocks = []; let buf = '', stop = null;
+  const dec = new TextDecoder(), blocks = []; let buf = '', stop = null, usage = null;
   for await (const chunk of r.body) {
     buf += dec.decode(chunk, { stream: true }).replace(/\r/g, '');
     let i;
@@ -399,12 +401,13 @@ async function streamOnce(body, onText) {
         else if (d.type === 'thinking_delta') b.thinking = (b.thinking || '') + d.thinking;
         else if (d.type === 'signature_delta') b.signature = (b.signature || '') + d.signature;
       } else if (ev.type === 'content_block_stop' && b) { if (b.type === 'tool_use') b.input = b._json ? JSON.parse(b._json) : {}; b._open = false; }
+      else if (ev.type === 'message_start') usage = (ev.message && ev.message.usage) || null;
       else if (ev.type === 'message_delta') stop = d.stop_reason || stop;
       else if (ev.type === 'error') throw new Error((ev.error && ev.error.message) || 'Réponse coupée');
     }
   }
   // un bloc jamais terminé n'est ni exécuté ni renvoyé
-  return { stop_reason: stop, content: blocks.filter(b => b && !b._open && !(b.type === 'text' && !b.text)).map(({ _json, _open, ...b }) => b) };
+  return { stop_reason: stop, usage, content: blocks.filter(b => b && !b._open && !(b.type === 'text' && !b.text)).map(({ _json, _open, ...b }) => b) };
 }
 async function streamClaude(body, tune, onText) {
   try { return await streamOnce({ ...body, ...tune }, onText); }
@@ -457,7 +460,7 @@ async function handler(req, res) {
 
     // Ali commence à parler : on met ses données en mémoire côté IA, la vraie question ira plus vite
     if (warm) {
-      await callClaude({ model: MODEL, max_tokens: 0, ...TUNE.voice, system: cached(systemPrompt(ctx, ruleTexts, brief) + '\n\n' + VOICE_GUIDE), tools: [...TOOLS, ...UI_TOOLS], messages: [{ role: 'user', content: 'prêt' }] }).then(o => ({ ok: true, usage: o.usage }), e => ({ ok: false, error: e.message })).then(o => res.status(200).json(o)); return;
+      await callClaude({ model: pickModel(body, true), max_tokens: 0, ...tuneFor('voice', pickModel(body, true)), system: cached(systemPrompt(ctx, ruleTexts, brief) + '\n\n' + VOICE_GUIDE), tools: [...TOOLS, ...UI_TOOLS], messages: [{ role: 'user', content: 'prêt' }] }).then(o => ({ ok: true, usage: o.usage }), e => ({ ok: false, error: e.message })).then(o => res.status(200).json(o)); return;
     }
 
     const history = [];
@@ -473,7 +476,7 @@ async function handler(req, res) {
     const messages = [...(mode === 'listing' ? [] : history), { role: 'user', content: userContent }];
     const actions = [];
     let reply = '';
-    if (stream && mode !== 'listing') { await direct({ res, q, user, ctx, ruleTexts, brief, mode, voice, dry: body.dry === true, messages, history, message, shown, images, actions }); return; }
+    if (stream && mode !== 'listing') { await direct({ res, q, user, ctx, ruleTexts, brief, mode, voice, dry: body.dry === true, model: pickModel(body, voice), messages, history, message, shown, images, actions }); return; }
     for (let round = 0; round < MAX_ROUNDS; round++) {
       const out = await callClaude({ model: MODEL, max_tokens: 4000, system: systemPrompt(ctx, ruleTexts, mode === 'listing' ? '' : brief) + (mode === 'listing' ? '\n\n' + LISTING_GUIDE : mode === 'analyse' ? '\n\n' + ANALYSE_GUIDE : ''), ...(mode === 'analyse' ? {} : { tools: TOOLS }), messages });
       messages.push({ role: 'assistant', content: out.content });
@@ -504,9 +507,9 @@ function live(res) {
   if (res.flushHeaders) res.flushHeaders();
 }
 const send = (res, o) => { res.write(JSON.stringify(o) + '\n'); };
-async function direct({ res, q, user, ctx, ruleTexts, brief, mode, voice, dry, messages, history, message, shown, images, actions }) {
+async function direct({ res, q, user, ctx, ruleTexts, brief, mode, voice, dry, model, messages, history, message, shown, images, actions }) {
   const last = history.length ? history[history.length - 1].content : '';
-  const ok = !dry && (!voice || saidYes(shown, last)), tune = { ...TUNE[voice ? 'voice' : mode === 'analyse' ? 'analyse' : 'chat'] };
+  const ok = !dry && (!voice || saidYes(shown, last)), tune = tuneFor(mode === 'analyse' && !voice ? 'analyse' : voice ? 'voice' : 'chat', model), use = [];
   const system = cached(systemPrompt(ctx, ruleTexts, brief) + (mode === 'analyse' ? '\n\n' + ANALYSE_GUIDE : '') + (voice ? '\n\n' + VOICE_GUIDE : mode === 'analyse' ? '' : '\n\n' + UI_GUIDE));
   const tools = mode === 'analyse' ? {} : { tools: [...TOOLS, ...UI_TOOLS] };
   live(res);
@@ -514,8 +517,8 @@ async function direct({ res, q, user, ctx, ruleTexts, brief, mode, voice, dry, m
   const parts = [];
   for (let round = 0; round < MAX_ROUNDS; round++) {
     if (round && parts.length) send(res, { n: 1 });
-    const out = await streamClaude({ model: MODEL, max_tokens: 4000, system, ...tools, messages }, tune, t => send(res, { t }));
-    messages.push({ role: 'assistant', content: out.content });
+    const out = await streamClaude({ model, max_tokens: 4000, system, ...tools, messages }, tune, t => send(res, { t }));
+    messages.push({ role: 'assistant', content: out.content }); use.push(out.usage);
     const uses = out.content.filter(c => c.type === 'tool_use'), text = out.content.filter(c => c.type === 'text').map(c => c.text).join('\n').trim();
     if (text) { parts.push(text); reply = text; }
     if (out.stop_reason !== 'tool_use' || !uses.length) break;
@@ -536,6 +539,6 @@ async function direct({ res, q, user, ctx, ruleTexts, brief, mode, voice, dry, m
   const ask = voice && /\?\s*$/.test(reply) && (held || /\bje (?:le |la |les |l['’])?(?:note|marque|enregistre|mets|passe|ajoute|valide|retire|change|crée)/i.test(reply));
   const userLog = (images.length ? `[${images.length} photo${images.length > 1 ? 's' : ''}] ` : '') + shown;
   if (!dry) await safe(q('/rest/v1/ceo_journal', { method: 'POST', body: [{ role: 'user', content: userLog || '(photos)', actions: [] }, { role: 'ceo', content: reply || '(actions effectuées)', actions }] }), null);
-  send(res, { done: 1, reply, actions, ask });
+  send(res, { done: 1, reply, actions, ask, ...(dry ? { model, use } : {}) });
   res.end();
 }
