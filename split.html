@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
 <meta name="robots" content="noindex,nofollow"/>
 <meta name="referrer" content="no-referrer"/>
-<title>Split</title>
+<title>Split et tâches</title>
 <link rel="icon" href="kodo_icon.png"/>
 <link rel="apple-touch-icon" href="kodo_icon.png"/>
 <style>
@@ -14,7 +14,7 @@
 *{box-sizing:border-box;margin:0}
 body{background:radial-gradient(60vw 50vh at 0 0,rgba(110,140,255,.22),transparent 70%),radial-gradient(60vw 50vh at 100% 40%,rgba(110,220,160,.18),transparent 70%),var(--bg);background-attachment:fixed;color:var(--text);font:400 15px/1.45 var(--font);min-height:100vh;-webkit-font-smoothing:antialiased}
 main{max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 26px) 18px calc(env(safe-area-inset-bottom,0px) + 50px)}
-h1{font-size:44px;font-weight:500;letter-spacing:-.045em;line-height:1}
+.tabs{display:flex;gap:18px}.tabs button{position:relative;border:0;background:none;padding:0;color:var(--muted);font:500 40px/1.05 var(--font);letter-spacing:-.045em;cursor:pointer;opacity:.6}.tabs button[aria-selected=true]{color:var(--text);opacity:1}.tabs i{display:inline-block;min-width:22px;height:22px;padding:0 6px;margin-left:5px;border-radius:11px;background:var(--me);color:#fff;font:500 13px/22px var(--font);letter-spacing:0;text-align:center;vertical-align:16px}.tabs i:empty{display:none}
 h2{font:400 11px var(--mono);text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-bottom:14px}
 .sub{color:var(--muted);margin:8px 0 22px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:20px;margin-bottom:12px;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
@@ -22,21 +22,40 @@ h2{font:400 11px var(--mono);text-transform:uppercase;letter-spacing:.04em;color
 .bars{margin-top:18px;display:grid;gap:12px}.bars .t{display:flex;justify-content:space-between;font-size:14px;margin-bottom:6px}.bars b{font-weight:500;font-variant-numeric:tabular-nums}.bar{height:8px;border-radius:5px;background:var(--soft);overflow:hidden}.bar i{display:block;height:100%;border-radius:5px;background:var(--me)}.bar i.h{background:var(--him)}
 .cats{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:14px}
 .cats button{border:1px solid var(--line);background:transparent;color:var(--text);border-radius:999px;padding:9px 14px;font:500 14px var(--font);cursor:pointer}.cats button[aria-pressed=true]{background:var(--text);color:var(--bg);border-color:var(--text)}
-label{display:block;font-size:13px;color:var(--muted)}label input{margin-top:6px}
-input{width:100%;height:46px;border:1px solid var(--line);border-radius:12px;background:var(--solid);color:var(--text);font:400 16px var(--font);padding:0 13px;outline:none;-webkit-appearance:none;appearance:none}input:focus{border-color:var(--me);box-shadow:0 0 0 3px color-mix(in srgb,var(--me) 22%,transparent)}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0 14px}
+label{display:block;font-size:13px;color:var(--muted)}label input,label select{margin-top:6px}
+input,select{width:100%;height:46px;border:1px solid var(--line);border-radius:12px;background:var(--solid);color:var(--text);font:400 16px var(--font);padding:0 13px;outline:none;-webkit-appearance:none;appearance:none}select{padding-right:30px;background:var(--solid) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%238a9097' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5'/%3E%3C/svg%3E") no-repeat right 12px center}input:focus,select:focus{border-color:var(--me);box-shadow:0 0 0 3px color-mix(in srgb,var(--me) 22%,transparent)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:12px 0 14px}
 .go{width:100%;height:48px;border:0;border-radius:13px;background:var(--text);color:var(--bg);font:500 15px var(--font);cursor:pointer}.go:disabled{opacity:.5}
 .ghost{margin-top:16px;height:42px;padding:0 16px;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--text);font:500 14px var(--font);cursor:pointer}
 .row{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.row:first-child{border-top:0;padding-top:0}.row>div{flex:1;min-width:0}.row b{font-weight:500;overflow-wrap:anywhere}.row small{display:block;color:var(--muted);font-size:12.5px;margin-top:1px}.row strong{font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}.row .x{width:34px;height:34px;margin-right:-8px;border:0;border-radius:50%;background:transparent;color:var(--muted);font-size:14px;cursor:pointer;flex:none}
 .msg{color:var(--muted)}.err{color:var(--red);font-size:14px;margin-top:10px;min-height:0}.err:empty{display:none}
 dialog{margin:auto;border:1px solid var(--line);border-radius:22px;background:var(--solid);color:var(--text);padding:22px;width:min(360px,calc(100vw - 36px))}dialog::backdrop{background:rgba(10,14,20,.45)}dialog h3{font-size:20px;font-weight:500;letter-spacing:-.02em;margin-bottom:12px}dialog p{color:var(--muted)}.act{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:18px}.act button{margin:0;height:44px}
+.big.g{font-size:36px}.bar.two2{display:flex;gap:2px}.bar.two2 i.o{opacity:.32}.bars small{display:block;color:var(--muted);font-size:12.5px;margin-top:5px}
+h2 span{float:right;text-transform:none;letter-spacing:0}
+.t-r{display:flex;align-items:flex-start;gap:12px;border-top:1px solid var(--line)}.t-r:first-child{border-top:0}.ck{flex:none;width:26px;height:26px;margin-top:11px;padding:0;border:1.5px solid var(--muted);border-radius:50%;background:none;cursor:pointer;display:grid;place-items:center}.ck[aria-checked=true]{background:var(--green);border-color:var(--green)}.ck[aria-checked=true]::after{content:"";width:6px;height:11px;margin-top:-3px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}.ck:disabled{opacity:.45;cursor:default}
+.t-o{flex:1;min-width:0;display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:12px 0;border:0;background:none;color:var(--text);font:400 15px/1.4 var(--font);text-align:left;cursor:pointer}.t-o span{min-width:0}.t-o b{font-weight:500;overflow-wrap:anywhere}.t-o small{display:block;color:var(--muted);font-size:12.5px;margin-top:1px}.t-o small.w{color:#b8690f}.t-o strong{font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}.dn b{color:var(--muted);text-decoration:line-through}.dn strong{color:var(--muted)}.hot{animation:hot 2.6s ease-out}@keyframes hot{0%,45%{background:color-mix(in srgb,var(--me) 13%,transparent);box-shadow:-8px 0 0 color-mix(in srgb,var(--me) 13%,transparent),8px 0 0 color-mix(in srgb,var(--me) 13%,transparent)}100%{background:transparent;box-shadow:-8px 0 0 transparent,8px 0 0 transparent}}
+.ok{color:var(--muted);font-size:14px;margin-top:12px}.ok:empty{display:none}.ok b{font-weight:500;color:var(--text)}.del{display:block;margin:14px auto 0;border:0;background:none;color:var(--red);font:500 14px var(--font);cursor:pointer}
+@media (prefers-color-scheme:dark){.t-o small.w{color:#e6a75a}}@media (prefers-reduced-motion:reduce){.hot{animation:none}}@media (max-width:350px){.tabs button{font-size:34px}}
+[hidden]{display:none!important}
 button:focus-visible{outline:2px solid var(--me);outline-offset:2px}
 </style>
 </head>
 <body>
 <main>
-  <h1>Split</h1><p class="sub" id="sub">Chargement…</p>
-  <div id="app" hidden>
+  <div class="tabs" role="tablist"><button role="tab" data-v="split" aria-controls="app">Split</button><button role="tab" data-v="tasks" aria-controls="duo">Tâches<i id="cnt"></i></button></div><p class="sub" id="sub">Chargement…</p>
+  <div id="duo" role="tabpanel" hidden>
+    <section class="card" id="tBal" aria-live="polite"></section>
+    <section class="card"><h2>Nouvelle tâche</h2>
+      <form id="tf" novalidate>
+        <label>Quoi<input id="tT" maxlength="120" autocomplete="off" placeholder="Ex. : monter 3 vidéos pour Meta"/></label>
+        <div class="two"><label>Temps à peu près<select id="tM"></select></label><label>Pour quand<input id="tD" type="date"/></label></div>
+        <button class="go" id="tA">Ajouter</button><p class="ok" id="tOk" role="status"></p><p class="err" id="tE" role="alert"></p>
+      </form></section>
+    <section class="card"><h2>Pour toi<span id="tMeT"></span></h2><div id="tMe"></div></section>
+    <section class="card"><h2 id="tHimH"></h2><div id="tHim"></div></section>
+    <section class="card" id="tDoneC"><h2>Fait<span id="tDoneT"></span></h2><div id="tDone"></div></section>
+  </div>
+  <div id="app" role="tabpanel" hidden>
     <section class="card" id="bal" aria-live="polite"></section>
     <section class="card"><h2>J’ai dépensé</h2>
       <form id="f" novalidate>
@@ -48,20 +67,27 @@ button:focus-visible{outline:2px solid var(--me);outline-offset:2px}
     <section class="card"><h2>Tout ce qui a été dépensé</h2><div id="list"></div></section>
   </div>
 </main>
+<dialog id="tDlg"><h3 id="xH"></h3><p id="xP"></p><div id="xF"><label>Quoi<input id="xT" maxlength="120" autocomplete="off"/></label><div class="two" style="margin-bottom:0"><label>Temps<select id="xM"></select></label><label>Pour quand<input id="xD" type="date"/></label></div></div><p class="err" id="xE" role="alert"></p><div class="act"><button class="ghost" id="xN" type="button">Fermer</button><button class="go" id="xY" type="button"></button></div><button class="del" id="xDel" type="button">Supprimer la tâche</button></dialog>
 <dialog id="dlg"><h3 id="dT"></h3><p id="dP"></p><label id="dL">Montant (€)<input id="dA" inputmode="decimal"/></label><p class="err" id="dE" role="alert"></p><div class="act"><button class="ghost" id="dN" type="button">Annuler</button><button class="go" id="dY" type="button"></button></div></dialog>
 <script>
 const CATS={pub:'Pub',fournisseur:'Fournisseur',abonnement:'Shopify et applis',contenu:'Contenu',autre:'Autre'},$=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const euro=v=>(+v||0).toLocaleString('fr-FR',{style:'currency',currency:'EUR'}),num=s=>Math.round(parseFloat(String(s).replace(/[\s\u202f\u00a0€]/g,'').replace(',','.'))*100)/100;
 const iso=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`,dm=s=>new Date(s+'T00:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'});
-let D=null,cat='pub',yes=null,token=new URLSearchParams(location.hash.slice(1)).get('t')||'';
-try{if(token)localStorage.setItem('kodo_split',token);else token=localStorage.getItem('kodo_split')||''}catch(_){}
-async function api(b){const r=await fetch('/api/split',{method:'POST',headers:{'Content-Type':'application/json','X-Split-Token':token},body:JSON.stringify(b)});const j=await r.json().catch(()=>({error:'Ça n’a pas marché, réessaie.'}));if(!r.ok)throw Object.assign(new Error(j.error||'Erreur'),{code:r.status});D=j;draw()}
+let D=null,T=null,dead='',errs={},cat='pub',yes=null,view='split',hot=null,cur=null,all=false,tSeq=0,token=new URLSearchParams(location.hash.slice(1)).get('t')||'';
+try{if(token)localStorage.setItem('kodo_split',token);else token=localStorage.getItem('kodo_split')||'';if(localStorage.getItem('kodo_split_tab')==='tasks')view='tasks'}catch(_){}
+async function post(u,b){const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json','X-Split-Token':token},body:JSON.stringify(b)}).catch(()=>null);if(!r)throw new Error('Pas de connexion, réessaie.');const j=await r.json().catch(()=>({error:'Ça n’a pas marché, réessaie.'}));if(!r.ok)throw Object.assign(new Error(j.error||'Ça n’a pas marché, réessaie.'),{code:r.status});return j}
+async function api(b){D=await post('/api/split',b);draw()}
+async function apiT(b){const n=++tSeq,j=await post('/api/tasks',b);if(n===tSeq)T=j;drawT();return j}
+/* une seule page, deux onglets */
+function show(){const d=view==='split'?D:T;document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===view));$('app').hidden=view!=='split'||!D||!!dead;$('duo').hidden=view!=='tasks'||!T||!!dead;
+  $('sub').textContent=dead||(!d?errs[view]||'Chargement…':view==='split'?`${Math.round(D.share)} / ${Math.round(100-D.share)} avec ${D.owner}`:`50 / 50 en temps avec ${T.owner}`)}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{view=b.dataset.v;try{localStorage.setItem('kodo_split_tab',view)}catch(_){}show();scrollTo(0,0)});
 /* >0 : je dois de l'argent à l'autre. Même calcul que dans Kōdo */
 function calc(){const h=D.share/100,p={moi:0,associe:0},k={moi:0,associe:0};D.expenses.forEach(x=>{if(x.paid_by in p)p[x.paid_by]+=+x.amount||0});D.settlements.forEach(s=>k[s.from_who]+=+s.amount||0);const total=p.moi+p.associe,s=D.sales;
   let net=p.moi-total*(1-h)+k.moi-k.associe;if(s)net+=s.to==='moi'?-s.amount*h:s.amount*(1-h);return {p,total,net:Math.round(net*100)/100,h}}
 function draw(){const c=calc(),o=esc(D.owner),a=Math.abs(c.net),mx=Math.max(c.p.moi,c.p.associe,1),zero=a<.01;
-  $('sub').textContent=`${Math.round(D.share)} / ${Math.round(100-D.share)} avec ${D.owner}`;$('app').hidden=false;
+  show();
   $('bal').innerHTML=`<div class="who">${zero?'Tout est réglé':c.net>0?`Tu dois à ${o}`:`${o} te doit`}</div><div class="big ${zero?'':c.net>0?'r':'v'}">${zero?'0 €':euro(a)}</div><div class="who">${c.total?`Vous avez dépensé ${euro(c.total)} à deux, ta part est de ${euro(c.total*c.h)}.`:'Aucune dépense pour l’instant.'}${D.sales?` Les ventes encaissées par ${D.sales.to==='moi'?o:'toi'} (${euro(D.sales.amount)}) sont comptées.`:''}</div>
    <div class="bars"><div><div class="t"><span>Toi</span><b>${euro(c.p.associe)}</b></div><div class="bar"><i style="width:${c.p.associe/mx*100}%"></i></div></div><div><div class="t"><span>${o}</span><b>${euro(c.p.moi)}</b></div><div class="bar"><i class="h" style="width:${c.p.moi/mx*100}%"></i></div></div></div>${!zero&&c.net>0?'<button class="ghost" id="rep">J’ai remboursé</button>':''}`;
   if($('rep'))$('rep').onclick=()=>ask(`Tu as remboursé ${D.owner} ?`,'',()=>api({action:'repay',amount:num($('dA').value),date:iso()}),'Oui',a);
@@ -76,9 +102,39 @@ $('cats').querySelectorAll('button').forEach(b=>b.onclick=()=>{cat=b.dataset.c;$
 $('date').value=$('date').max=iso();
 $('f').onsubmit=async e=>{e.preventDefault();const v=num($('amount').value);if(!(v>0)){$('err').textContent='Indique le montant.';$('amount').focus();return}$('err').textContent='';$('add').disabled=true;$('add').textContent='Ajout…';
   try{await api({action:'add',category:cat,label:$('label').value,amount:v,date:$('date').value});$('label').value=$('amount').value='';$('date').value=iso()}catch(x){$('err').textContent=x.message}finally{$('add').disabled=false;$('add').textContent='Ajouter'}};
-const load=()=>api({action:'list'}).catch(e=>{if(D&&e.code!==401)return;$('app').hidden=true;$('sub').textContent=e.code===401||!token?'Ce lien ne marche plus. Demande un nouveau lien.':e.message});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('dlg').open)load()});setInterval(()=>{if(!document.hidden&&!$('dlg').open)load()},60000);
-token?load():$('sub').textContent='Il manque le lien complet. Rouvre celui que tu as reçu.';
+/* --- Tâches : 50/50 en temps. Kōdo choisit à qui va chaque nouvelle tâche --- */
+const TT=[5,10,15,20,30,45,60,75,90,120,150,180,240,300,360,480,600],hm=m=>m<60?`${m} min`:`${Math.floor(m/60)} h${m%60?' '+String(m%60).padStart(2,'0'):''}`;
+const opts=(v,first)=>(first?`<option value="">${first}</option>`:'')+[...new Set([...TT,...(v?[v]:[])])].sort((a,b)=>a-b).map(m=>`<option value="${m}"${m===v?' selected':''}>${hm(m)}</option>`).join('');
+const dueT=d=>{const n=Math.round((new Date(d+'T00:00:00')-new Date(iso()+'T00:00:00'))/864e5);return n===0?'pour aujourd’hui':n===1?'pour demain':n===-1?'pour hier':`pour le ${dm(d)}`};
+function sums(){const s={moi:{all:0,open:0},associe:{all:0,open:0}};T.tasks.forEach(t=>{s[t.who].all+=t.min;if(!t.done)s[t.who].open+=t.min});return s}
+function tRow(t){const mine=t.who==='associe',late=!t.done&&t.due&&t.due<iso(),sub=t.done?`${mine?'Toi':esc(T.owner)}${t.done_at?` · ${dm(t.done_at.slice(0,10))}`:''}`:t.due?dueT(t.due):'';
+  return `<div class="t-r${t.done?' dn':''}${hot===t.id?' hot':''}"><button class="ck" role="checkbox" aria-checked="${t.done}" aria-label="Fait : ${esc(t.title)}" data-ck="${esc(t.id)}"${mine?'':' disabled'}></button><button class="t-o" data-o="${esc(t.id)}"><span><b>${esc(t.title)}</b>${sub?`<small${late?' class="w"':''}>${sub}</small>`:''}</span><strong>${t.est?'≈ ':''}${hm(t.min)}</strong></button></div>`}
+function drawT(){const o=esc(T.owner),s=sums(),d=s.associe.all-s.moi.all,gap=Math.abs(d),tot=s.moi.all+s.associe.all,mx=Math.max(s.moi.all,s.associe.all,1);show();
+  const [a,b,c]=!tot?['Vous partagez le temps','50 / 50','Ajoute une tâche : elle va toute seule à celui qui a le moins de temps.']:!gap?['Vous êtes à','égalité',`${hm(tot/2)} chacun.`]:[d>0?'Tu as':`${o} a`,`${hm(gap)} de plus`,`La prochaine tâche sera pour ${d>0?o:'toi'}.`];
+  const bar=(l,v,k)=>`<div><div class="t"><span>${l}</span><b>${hm(v.all)}</b></div><div class="bar two2">${[[v.all-v.open,k],[v.open,k+' o']].map(([m,c])=>m?`<i class="${c}" style="width:${m/mx*100}%"></i>`:'').join('')}</div><small>Fait : ${hm(v.all-v.open)} · À faire : ${hm(v.open)}</small></div>`;
+  $('tBal').innerHTML=`<div class="who">${a}</div><div class="big g">${b}</div><div class="who">${c}</div>${tot?`<div class="bars">${bar('Toi',s.associe,'')}${bar(o,s.moi,'h')}</div>`:''}`;
+  const open=w=>T.tasks.filter(t=>!t.done&&t.who===w).sort((x,y)=>(x.due||'9').localeCompare(y.due||'9')||x.created_at.localeCompare(y.created_at)),me=open('associe'),him=open('moi'),F=T.tasks.filter(t=>t.done).sort((x,y)=>String(y.done_at||'').localeCompare(String(x.done_at||'')));
+  $('cnt').textContent=me.length||'';$('tMeT').textContent=me.length?hm(s.associe.open):'';$('tMe').innerHTML=me.map(tRow).join('')||'<p class="msg">Rien à faire.</p>';
+  $('tHimH').innerHTML=`Pour ${o}<span>${him.length?hm(s.moi.open):''}</span>`;$('tHim').innerHTML=him.map(tRow).join('')||'<p class="msg">Rien à faire.</p>';
+  $('tDoneC').hidden=!F.length;$('tDoneT').textContent=hm(F.reduce((x,t)=>x+t.min,0));$('tDone').innerHTML=F.slice(0,all?999:6).map(tRow).join('')+(F.length>6?`<button class="ghost" id="tAll">${all?'Voir moins':`Tout voir (${F.length})`}</button>`:'');
+  hot=null;if($('tAll'))$('tAll').onclick=()=>{all=!all;drawT()};
+  document.querySelectorAll('[data-ck]').forEach(b=>b.onclick=()=>tick(b.dataset.ck));document.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>edit(b.dataset.o))}
+async function tick(id){const set=v=>{const t=T.tasks.find(x=>x.id===id);if(t){t.done=v;t.done_at=v?new Date().toISOString():null}drawT()},t=T.tasks.find(x=>x.id===id);if(!t)return;const v=!t.done;hot=null;set(v);try{await apiT({action:'done',id,done:v})}catch(e){set(!v);$('tOk').textContent='';$('tE').textContent=e.message}}
+/* sa tâche ou une tâche qu'il a ajoutée : il la modifie. Celle d'Ali : il peut la prendre */
+function edit(id){const t=T.tasks.find(x=>x.id===id);if(!t)return;cur=t;const can=t.who==='associe'||t.by==='associe',take=t.who==='moi'&&!t.done;$('xE').textContent='';$('xF').hidden=!can;$('xH').textContent=can?'Modifier la tâche':t.title;$('xP').hidden=can;$('xP').textContent=can?'':`Pour ${T.owner}, ${t.est?'environ ':''}${hm(t.min)}.${take?' Tu peux la prendre : son temps passera de ton côté.':''}`;
+  if(can){$('xT').value=t.title;$('xM').innerHTML=opts(t.min);$('xD').value=t.due||''}$('xY').hidden=!can&&!take;$('xY').textContent=can?'Enregistrer':'Je la prends';$('xDel').textContent=t.by==='associe'?'Supprimer la tâche':'';$('xDel').hidden=t.by!=='associe';$('tDlg').showModal()}
+async function act(b){$('xY').disabled=$('xDel').disabled=true;$('xE').textContent='';hot=null;try{await apiT({id:cur.id,...b});$('tDlg').close()}catch(e){$('xE').textContent=e.message}finally{$('xY').disabled=$('xDel').disabled=false}}
+$('xN').onclick=()=>$('tDlg').close();$('xDel').onclick=()=>act({action:'delete'});
+$('xY').onclick=()=>$('xF').hidden?act({action:'edit',who:'associe'}):$('xT').value.trim()?act({action:'edit',title:$('xT').value,min:+$('xM').value,due:$('xD').value||null}):$('xE').textContent='Écris la tâche.';
+$('tM').innerHTML=opts(0,'Kōdo estime');
+$('tf').onsubmit=async e=>{e.preventDefault();const t=$('tT').value.trim(),m=+$('tM').value,b=$('tA');if(b.disabled)return;$('tOk').textContent=$('tE').textContent='';if(!t){$('tE').textContent='Écris la tâche.';$('tT').focus();return}b.disabled=true;b.textContent=m?'Ajout…':'Estimation…';
+  try{const j=await apiT({action:'add',title:t,...(m?{min:m}:{}),...($('tD').value?{due:$('tD').value}:{})}),a=j.added;$('tT').value=$('tM').value=$('tD').value='';hot=a.id;drawT();$('tOk').innerHTML=`<b>${esc(a.title)}</b> est pour ${a.who==='associe'?'toi':esc(T.owner)}, ${a.est?`environ ${hm(a.min)}. Si c’est faux, touche-la pour changer le temps.`:`${hm(a.min)}.`}`}
+  catch(x){$('tE').textContent=x.message}finally{b.disabled=false;b.textContent='Ajouter'}};
+
+const load=()=>Promise.all([['split',api],['tasks',apiT]].map(([k,f])=>f({action:'list'}).then(()=>{errs[k]=''},e=>{errs[k]=e.message;return e.code}))).then(c=>{dead=c.includes(401)?'Ce lien ne marche plus. Demande un nouveau lien.':'';show()});
+const idle=()=>!document.hidden&&!$('dlg').open&&!$('tDlg').open;
+document.addEventListener('visibilitychange',()=>{if(idle())load()});setInterval(()=>{if(idle())load()},60000);
+if(token)load();else dead='Il manque le lien complet. Rouvre celui que tu as reçu.';show();
 </script>
 </body>
 </html>

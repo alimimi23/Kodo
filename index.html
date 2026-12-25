@@ -544,6 +544,7 @@ body{overflow-x:hidden}
 .kax{display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-top:6px}
 @media (max-width:980px){.jv-it{grid-template-columns:8px 1fr}.jv-ac{grid-column:2;justify-content:flex-start}}
 @media (max-width:760px){.jv .ceo{flex-wrap:wrap}.jv-h .sp{display:none}.jv-panel .jv-h .sp{display:flex}.jv-fab{display:block;right:19px;bottom:156px}.jv-on .jv-fab,body[data-view="dash"] .jv-fab{display:none}}
+body:has(.overlay.open) .fab,body:has(.overlay.open) .jv-fab{display:none}
 @media (prefers-reduced-motion:reduce){.orb,.orb::after{animation:none!important}.jv-panel{transition:none}}
 .dcard .bar i.h{background:repeating-linear-gradient(135deg,var(--green) 0 4px,rgba(31,157,107,.35) 4px 8px)}.kln b.h{color:var(--green)}.ksim+.ksim{margin-top:6px}
 .kpm{margin-top:12px;padding-top:8px;border-top:1px solid var(--border);font-size:12.5px}.kpm div{display:flex;justify-content:space-between;gap:10px;padding:3px 0}.kpm span{color:var(--text-muted)}.kpm b{font-weight:500;color:var(--green);font-variant-numeric:tabular-nums}
@@ -634,7 +635,13 @@ body[data-mode="ecom"] .m-luxe,body[data-mode="global"] .m-luxe{display:none!imp
 .sp-e{color:var(--text-muted);font-size:13px;padding:6px 0}.sp-sales{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}.sp-sales b{font-weight:500;font-size:14px;display:block}.sp-sales span{font-size:12.5px;color:var(--text-muted)}.sp-sales .kseg{margin:0;min-width:320px}.sp-sales .kseg button{padding:7px 10px}
 @media (max-width:900px){.page-head{align-items:flex-start}}
 .sp-n{display:inline-block;width:150px;height:30px;padding:0 10px;border-radius:9px;margin-left:4px}.sp-l{display:flex;gap:8px}.sp-l input{font-size:13px}.sp-p{font-size:13.5px;color:var(--text-muted);line-height:1.5;margin-top:12px}.sp-p:empty{display:none}#invBody>.sp-p:first-child{margin-top:-6px}
-@media (max-width:760px){.sp-bars{grid-template-columns:1fr}.sp-sales .kseg{min-width:0;width:100%}.sp-r{gap:10px}.sp-r .d{width:44px}.sp-n{font-size:16px}#spForm input{font-size:16px}#spInvite{align-self:flex-start}}
+@media (max-width:760px){.sp-bars{grid-template-columns:1fr}.sp-sales .kseg{min-width:0;width:100%}.sp-r{gap:10px}.sp-r .d{width:44px}.sp-n{font-size:16px}#spForm input{font-size:16px}#spInvite,#etInvite{align-self:flex-start}}
+.et-f{display:grid;grid-template-columns:minmax(0,1fr) 160px 160px auto;gap:12px;align-items:end}.et-f label{display:block;margin-bottom:6px;font-size:12px;color:var(--text-muted)}.et-f input,.et-f select{height:40px;padding:0 12px}.et-f .btn-chrome{height:40px;justify-content:center;min-width:104px}.et-m{font-size:14px;margin-top:12px;color:var(--text-muted)}.et-m:empty{display:none}.et-m b{font-weight:500;color:var(--text)}.et-m.r{color:var(--red)}
+.sp-bal .big.et-g{font-size:38px}.sp-bars .b.et-b{display:flex;gap:2px}.et-b i.o{opacity:.32}.sp-bars small{display:block;font-size:12px;color:var(--text-muted);margin-top:6px}
+.et-r{display:flex;align-items:flex-start;gap:12px;border-top:1px solid var(--border);border-radius:0}.et-r:first-child{border-top:0}.et-r .tres-check{margin-top:12px;padding:0}.et-r .tres-check:not(.checked){border-color:var(--text-muted)}.et-o{flex:1;min-width:0;display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:12px 0;border:0;background:none;color:var(--text);font:400 14px/1.4 var(--font);text-align:left;cursor:pointer}.et-o span{min-width:0}.et-o b{font-weight:500;overflow-wrap:anywhere}.et-o small{display:block;color:var(--text-muted);font-size:12px;margin-top:1px}.et-o small.w{color:#b8690f}.et-o strong{font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}.et-o:hover b{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.et-r.dn b{color:var(--text-muted);text-decoration:line-through}.et-r.dn strong{color:var(--text-muted)}.et-r.hot{animation:etHot 2.6s ease-out}@keyframes etHot{0%,45%{background:color-mix(in srgb,var(--blue) 12%,transparent);box-shadow:-8px 0 0 color-mix(in srgb,var(--blue) 12%,transparent),8px 0 0 color-mix(in srgb,var(--blue) 12%,transparent)}100%{background:transparent;box-shadow:-8px 0 0 transparent,8px 0 0 transparent}}@media (prefers-reduced-motion:reduce){.et-r.hot{animation:none}}.et-all{margin-top:10px;padding:7px 12px;font-size:12.5px}
+:root[data-theme="dark"] .et-o small.w{color:#e6a75a}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .et-o small.w{color:#e6a75a}}
+@media (max-width:760px){.et-f{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.et-f>:first-child,.et-f>:last-child{grid-column:1/-1}.et-f input,.et-f select,#modalEt input,#modalEt select{font-size:16px}.et-f input,.et-f select,.et-f .btn-chrome{height:44px}.et-f .btn-chrome{width:100%}.sp-bal .big.et-g{font-size:32px}}
 .eco-form{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
 .eco-form-1{grid-template-columns:1fr 1fr}
 .eco-form label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--text-muted)}
@@ -688,6 +695,7 @@ body[data-mode="ecom"] .m-luxe,body[data-mode="global"] .m-luxe{display:none!imp
         <button data-view="ecom-products" class="m-ecom">Produits</button>
         <button data-view="ecom-ads" class="m-ecom">Pub</button>
         <button data-view="ecom-split" class="m-ecom">Split</button>
+        <button data-view="ecom-tasks" class="m-ecom">Tâches</button>
         <button data-view="ecom-conn" class="m-ecom">Connexions</button>
         <button data-view="global" class="m-global">Global</button>
         <button id="btnMore">Outils ▾</button>
@@ -1234,6 +1242,23 @@ body[data-mode="ecom"] .m-luxe,body[data-mode="global"] .m-luxe{display:none!imp
       <div class="tres-section sp-sales"><div><b>Compter aussi l’argent des ventes</b><span id="spSalesTxt"></span></div><div class="kseg" id="spSales"></div></div>
     </section>
 
+    <section class="view" id="view-ecom-tasks">
+      <div class="page-head"><div><h1>Tâches</h1><p class="sub" id="etSub"></p></div><button class="btn-chrome" id="etInvite">Inviter</button></div>
+      <div class="tres-section"><div class="tres-section-head"><div class="tres-section-title">Nouvelle tâche</div></div>
+        <form class="et-f" id="etForm" novalidate>
+          <div><label for="etTitle">Quoi</label><input id="etTitle" maxlength="120" autocomplete="off" placeholder="Ex. : monter 3 vidéos pour Meta"/></div>
+          <div><label for="etTime">Temps à peu près</label><select id="etTime"></select></div>
+          <div><label for="etDue">Pour quand (si tu veux)</label><input type="date" id="etDue"/></div>
+          <button class="btn-chrome" id="etAdd">Ajouter</button>
+        </form><p class="et-m" id="etMsg" role="status"></p></div>
+      <div class="tres-section sp-bal" id="etBal"></div>
+      <div class="tres-grid">
+        <div class="tres-section" style="margin:0"><div class="tres-section-head"><div class="tres-section-title">Pour toi</div><div class="tres-section-total" id="etMoiT"></div></div><div id="etMoi"></div></div>
+        <div class="tres-section" style="margin:0"><div class="tres-section-head"><div class="tres-section-title" id="etLuiN">Pour ton associé</div><div class="tres-section-total" id="etLuiT"></div></div><div id="etLui"></div></div>
+      </div>
+      <div class="tres-section" id="etFaitBox" style="margin-top:14px"><div class="tres-section-head"><div class="tres-section-title">Fait</div><div class="tres-section-total" id="etFaitT"></div></div><div id="etFait"></div></div>
+    </section>
+
     <section class="view" id="view-ecom-conn">
       <div class="page-head"><div><h1>Connexions</h1><p class="sub">État des synchros et réglages ecom</p></div></div>
       <div class="tres-grid" style="grid-template-columns:1fr 1fr 1fr" id="ecoConnCards"></div>
@@ -1257,6 +1282,13 @@ body[data-mode="ecom"] .m-luxe,body[data-mode="global"] .m-luxe{display:none!imp
       <div class="tres-section"><div class="tres-section-head"><div class="tres-section-title">Par mois (ta part)</div></div><div id="globalMonths"></div></div>
     </section>
   </main>
+<div class="overlay" id="modalEt">
+  <div class="modal" style="position:relative;max-width:460px"><button class="close-x" data-close="modalEt" aria-label="Fermer">✕</button><h2>Modifier la tâche</h2>
+    <div class="fg"><label for="etmTitle">Quoi</label><input id="etmTitle" maxlength="120" autocomplete="off"/></div>
+    <div class="fg-row"><div><label for="etmTime">Temps à peu près</label><select id="etmTime"></select></div><div><label for="etmDue">Pour quand</label><input type="date" id="etmDue"/></div></div>
+    <div class="fg"><label>Pour qui</label><div class="kseg" id="etmWho" role="group" aria-label="Pour qui" style="margin:6px 0 0"><button type="button" data-w="moi">Toi</button><button type="button" data-w="associe">Ton associé</button></div></div>
+    <div class="modal-actions"><button class="btn-ghost" id="etmDel" style="margin-right:auto;color:var(--red)">Supprimer</button><button class="btn-chrome" id="etmOk">Enregistrer</button></div></div>
+</div>
 <div class="overlay" id="modalInvite">
   <div class="modal" style="position:relative;max-width:460px"><button class="close-x" data-close="modalInvite">✕</button><h2 id="invTitle">Inviter ton associé</h2><div id="invBody"></div></div>
 </div>
@@ -1628,6 +1660,8 @@ el('userBadge').onclick=async()=>{
 sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_IN'&&session&&!S.user){S.user=session.user;showApp()}if(event==='SIGNED_OUT')showLogin()});
 
 /* ============ LOAD DATA ============ */
+/* tâches ecom partagées avec l'associé : même table, repérées par leur description, affichées seulement dans Ecom > Tâches */
+const isDuo=t=>String(t.description||'').startsWith('ecom:');
 async function loadAllData(){
   const uid=S.user.id;
   const [bagsRes,txRes,balRes,objRes,tasksRes,tplRes,lotsRes,salesRes,prefsRes]=await Promise.all([
@@ -1680,7 +1714,7 @@ async function loadAllData(){
   S.objStart=objs.find(o=>o.month_index===0&&(o.scenario||'main')==='main')?.starting_balance||0;
   S.objStartPessimistic=objs.find(o=>o.month_index===0&&o.scenario==='pessimistic')?.starting_balance||0;
   S.objStartOptimistic=objs.find(o=>o.month_index===0&&o.scenario==='optimistic')?.starting_balance||0;
-  S.tasks=tasksRes.data||[];
+  S.tasks=(tasksRes.data||[]).filter(t=>!isDuo(t));
   S.genTemplate=tplRes.data?tplRes.data.template_text:'';
 }
 
@@ -3492,7 +3526,7 @@ async function phGenerate(){
   }catch(e){el('phOut').innerHTML=`<p class="rd">${esc(e.message)}</p>`}finally{btn.disabled=false;btn.innerHTML='Générer la description <span>→</span>'}}
 function initGlass(){
   document.body.dataset.view='dash';
-  const go=v=>{document.body.dataset.view=v;document.querySelectorAll('nav [data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===v));document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));const t=el('view-'+v);if(t)t.classList.add('active');el('moreMenu').classList.remove('open');window.scrollTo({top:0});if(v==='stats')try{renderStats()}catch(_){}if(v==='treso')try{renderTrendChart()}catch(_){}};
+  const go=v=>{document.body.dataset.view=v;document.querySelectorAll('nav [data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===v));document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));const t=el('view-'+v);if(t)t.classList.add('active');const n=document.querySelector('nav'),a=n.querySelector('.active');if(a&&n.scrollWidth>n.clientWidth)n.scrollTo({left:a.offsetLeft-(n.clientWidth-a.offsetWidth)/2,behavior:'smooth'});el('moreMenu').classList.remove('open');window.scrollTo({top:0});if(v==='stats')try{renderStats()}catch(_){}if(v==='treso')try{renderTrendChart()}catch(_){}};
   window.kGo=go;
   document.querySelectorAll('nav [data-view]').forEach(b=>b.onclick=()=>go(b.dataset.view));
   el('btnMore').onclick=e=>{e.stopPropagation();el('moreMenu').classList.toggle('open')};
@@ -3555,7 +3589,7 @@ checkAuth();
 </script>
 <script id="ecom-js">
 /* ================= Kōdo · ECOM + GLOBAL ================= */
-const E={orders:[],products:[],ads:[],expenses:[],settlements:[],state:[],range:'month',missing:false,chan:null,loaded:false,search:''};
+const E={orders:[],products:[],ads:[],expenses:[],settlements:[],tasks:[],state:[],range:'month',missing:false,chan:null,loaded:false,search:''};
 const ECO_DEF={partner_name:'Associé',partner_share:50,fee_pct:2.0,fee_fixed:0.25};
 const ecoSt=()=>({...ECO_DEF,...((S.settings||{}).ecom||{})});
 const ecoMyShare=()=>1-Math.min(100,Math.max(0,+ecoSt().partner_share||0))/100;
@@ -3572,7 +3606,8 @@ function ecoSetMode(m){
 
 async function ecomLoad(){
   const q=(t,o,asc=false,lim=5000)=>sb.from(t).select('*').order(o,{ascending:asc}).limit(lim);
-  const [o,p,a,x,s,st]=await Promise.all([q('ecom_orders','ordered_at'),q('ecom_products','title',true),q('ecom_ad_spend','date',false,3000),q('ecom_expenses','date'),q('ecom_settlements','date'),sb.from('ecom_sync_state').select('*')]);
+  const seq=ET.seq,[o,p,a,x,s,st,tk]=await Promise.all([q('ecom_orders','ordered_at'),q('ecom_products','title',true),q('ecom_ad_spend','date',false,3000),q('ecom_expenses','date'),q('ecom_settlements','date'),sb.from('ecom_sync_state').select('*'),sb.from('tasks').select('id,title,is_done,description,created_at').like('description','ecom:%').order('created_at',{ascending:false}).limit(1000)]);
+  if(!tk.error&&seq===ET.seq)E.tasks=(tk.data||[]).map(etRead).filter(Boolean).reverse();
   if(o.error){E.missing=/relation|does not exist|schema cache|not find/i.test(o.error.message);if(!E.missing)console.error(o.error);return}
   E.missing=false;E.orders=o.data||[];E.products=p.data||[];E.ads=a.data||[];E.expenses=x.data||[];E.settlements=s.data||[];E.state=st.data||[];E.loaded=true;
 }
@@ -3729,12 +3764,12 @@ function spPick(c){SP.cat=c;el('spCats').querySelectorAll('button').forEach(b=>{
 /* lien de l'associé : un jeton secret, stocké dans les réglages privés ; l'effacer coupe l'accès */
 const spLink=t=>`${location.origin}/split.html#t=${t}`;
 function spInviteModal(msg){const st=ecoSt(),W=spWhoName(),n=esc(W.o),t=st.split_token;el('invTitle').textContent=t?`Le lien de ${W.o}`:`Inviter ${W.o}`;
-  el('invBody').innerHTML=t?`<div class="sp-l"><input readonly value="${esc(spLink(t))}" aria-label="Lien" onclick="this.select()"/><button class="btn-chrome" id="invCopy">Copier</button></div><p class="sp-p" id="invMsg">${msg||''}</p><p class="sp-p">Envoie-le seulement à ${n} : toute personne qui a ce lien peut voir vos dépenses et en ajouter.</p><div class="modal-actions"><button class="btn-ghost" id="invCut" style="color:var(--red)">Couper l’accès</button></div>`
-   :`<p class="sp-p">Crée un lien et envoie-le à ${n}. Sur sa page, il voit vos dépenses, les remboursements et le solde, et il ajoute ce qu’il a payé.</p><p class="sp-p">Il ne voit rien d’autre : ni tes sacs, ni ta tréso, ni les commandes de la boutique.</p><div class="modal-actions"><button class="btn-ghost" onclick="closeModal('modalInvite')">Annuler</button><button class="btn-chrome" id="invMake">Créer le lien</button></div>`;
+  el('invBody').innerHTML=t?`<div class="sp-l"><input readonly value="${esc(spLink(t))}" aria-label="Lien" onclick="this.select()"/><button class="btn-chrome" id="invCopy">Copier</button></div><p class="sp-p" id="invMsg">${msg||''}</p><p class="sp-p">Envoie-le seulement à ${n} : toute personne qui a ce lien peut voir vos dépenses et vos tâches, et en ajouter.</p><div class="modal-actions"><button class="btn-ghost" id="invCut" style="color:var(--red)">Couper l’accès</button></div>`
+   :`<p class="sp-p">Crée un lien et envoie-le à ${n}. Sur sa page, il voit vos dépenses, le solde et vos tâches ecom. Il ajoute ce qu’il a payé et coche ce qu’il a fait.</p><p class="sp-p">Il ne voit rien d’autre : ni tes sacs, ni ta tréso, ni tes tâches perso, ni les commandes de la boutique.</p><div class="modal-actions"><button class="btn-ghost" onclick="closeModal('modalInvite')">Annuler</button><button class="btn-chrome" id="invMake">Créer le lien</button></div>`;
   if(el('invMake'))el('invMake').onclick=async()=>{const b=el('invMake');b.disabled=true;const tok=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');const e=await saveEco({split_token:tok,my_name:'Ali'});if(e){b.disabled=false;toast('Erreur : '+e.message);return}
     renderEcomSplit();spInviteModal('Vérification du lien…');let m;try{const r=await fetch('/api/split',{method:'POST',headers:{'Content-Type':'application/json','X-Split-Token':tok},body:'{"action":"list"}'});m=r.ok?'Le lien marche.':((await r.json().catch(()=>({}))).error||'Le lien ne répond pas encore.')}catch(_){m='Le lien ne répond pas encore.'}if(el('invMsg'))el('invMsg').textContent=m};
   if(el('invCopy'))el('invCopy').onclick=async()=>{try{await navigator.clipboard.writeText(spLink(t));toast('Lien copié')}catch(_){el('invBody').querySelector('input').select();toast('Copie le lien sélectionné')}};
-  if(el('invCut'))el('invCut').onclick=()=>confirmDialog('Couper l’accès ?',`${W.S} ne pourra plus ouvrir le split. Tes lignes et les siennes restent dans Kōdo.`,async()=>{const e=await saveEco({split_token:null});if(e){toast('Erreur : '+e.message);return}closeModal('modalInvite');renderEcomSplit();toast('Accès coupé')},'Couper l’accès');
+  if(el('invCut'))el('invCut').onclick=()=>confirmDialog('Couper l’accès ?',`${W.S} ne pourra plus ouvrir le split ni les tâches. Tout ce que vous avez saisi reste dans Kōdo.`,async()=>{const e=await saveEco({split_token:null});if(e){toast('Erreur : '+e.message);return}closeModal('modalInvite');renderEcomSplit();toast('Accès coupé')},'Couper l’accès');
 }
 function spInit(){
   el('spCats').innerHTML=SP_CATS.map(([k,l])=>`<button type="button" data-c="${k}">${l}</button>`).join('');el('spCats').querySelectorAll('button').forEach(b=>b.onclick=()=>spPick(b.dataset.c));spPick('pub');
@@ -3742,6 +3777,56 @@ function spInit(){
   el('spDate').value=kToday();el('spInvite').onclick=()=>{spInviteModal();openModal('modalInvite')};
   el('spForm').onsubmit=async e=>{e.preventDefault();const v=numFr(el('spAmount').value),b=el('spAdd');if(!(v>0)){toast('Indique le montant');el('spAmount').focus();return}if(b.disabled)return;b.disabled=true;
     try{const ok=await ecoInsert('ecom_expenses',{label:el('spLabel').value.trim()||SP_CATS.find(x=>x[0]===SP.cat)[1],category:SP.cat,amount:v,date:el('spDate').value||kToday(),paid_by:SP.who});if(ok!==false){el('spLabel').value=el('spAmount').value='';el('spDate').value=kToday()}}finally{b.disabled=false}};
+}
+
+/* --- TÂCHES À DEUX : 50/50 en temps. /api/tasks choisit à qui va chaque tâche, que ce soit Ali ou son associé qui l'ajoute --- */
+const ET={seq:0,all:false,hot:null,id:null,who:'moi'},ET_T=[5,10,15,20,30,45,60,75,90,120,150,180,240,300,360,480,600];
+const hm=m=>m<60?`${m} min`:`${Math.floor(m/60)} h${m%60?' '+String(m%60).padStart(2,'0'):''}`;
+const etRead=r=>{try{if(!isDuo(r))return null;const m=JSON.parse(r.description.slice(5));return {id:r.id,title:r.title,done:!!r.is_done,who:m.who==='associe'?'associe':'moi',by:m.by,min:+m.min||0,due:m.due||null,est:!!m.est,lock:!!m.lock,done_at:m.done_at||null,created_at:r.created_at}}catch(_){return null}};
+const etOpts=(v,first)=>(first?`<option value="">${first}</option>`:'')+[...new Set([...ET_T,...(v?[v]:[])])].sort((a,b)=>a-b).map(m=>`<option value="${m}"${m===v?' selected':''}>${hm(m)}</option>`).join('');
+const etDue=(d,t)=>{const n=Math.round((isoD(d)-isoD(t))/864e5);return n===0?'pour aujourd’hui':n===1?'pour demain':n===-1?'pour hier':`pour le ${frDate(isoD(d))}`};
+async function etApi(b){
+  const n=++ET.seq,{data:{session}}=await sb.auth.getSession();
+  const r=await fetch('/api/tasks',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(session?session.access_token:'')},body:JSON.stringify(b)}).catch(()=>null),j=r?await r.json().catch(()=>({})):{};
+  if(!r||!r.ok)throw new Error(j.error||'Ça n’a pas marché, réessaie.');
+  if(n===ET.seq)E.tasks=j.tasks;renderEcomTasks();return j;
+}
+function etSum(){const s={moi:{all:0,open:0},associe:{all:0,open:0}};E.tasks.forEach(t=>{s[t.who].all+=t.min;if(!t.done)s[t.who].open+=t.min});return s}
+function etRow(t,W){const td=kToday(),late=t.due&&t.due<td,sub=t.done?`${t.who==='moi'?'Toi':esc(W.S)}${t.done_at?` · ${frDate(t.done_at)}`:''}`:t.due?etDue(t.due,td):'';
+  return `<div class="et-r${t.done?' dn':''}${ET.hot===t.id?' hot':''}"><button class="tres-check${t.done?' checked':''}" role="checkbox" aria-checked="${t.done}" aria-label="Fait : ${esc(t.title)}" onclick="etDone('${t.id}',${!t.done})"></button><button class="et-o" onclick="etOpen('${t.id}')" title="Modifier"><span><b>${esc(t.title)}</b>${sub?`<small${late&&!t.done?' class="w"':''}>${sub}</small>`:''}</span><strong>${t.est?'≈ ':''}${hm(t.min)}</strong></button></div>`}
+function renderEcomTasks(){
+  if(!el('etBal'))return;
+  const st=ecoSt(),W=spWhoName(),name=esc(W.o),Name=esc(W.S),s=etSum(),d=s.moi.all-s.associe.all,gap=Math.abs(d),tot=s.moi.all+s.associe.all,mx=Math.max(s.moi.all,s.associe.all,1),heavy=d>0?'moi':'associe';
+  el('etSub').textContent=`50 / 50 en temps avec ${st.partner_name}`;
+  el('etInvite').textContent=st.split_token?`Lien de ${W.o}`:`Inviter ${W.o}`;el('etLuiN').textContent=`Pour ${W.o}`;
+  const [a,b,c]=!tot?['Vous partagez le temps','50 / 50','Ajoute une tâche : elle va toute seule à celui qui a le moins de temps.']:!gap?['Vous êtes à','égalité',`${hm(tot/2)} chacun.`]:[d>0?'Tu as':`${Name} a`,`${hm(gap)} de plus`,`La prochaine tâche sera pour ${d>0?name:'toi'}.`];
+  const fix=gap>=30&&E.tasks.some(t=>!t.done&&!t.lock&&t.who===heavy&&t.min<gap);
+  const bar=(l,v,k)=>`<div><div class="t"><span>${l}</span><b>${hm(v.all)}</b></div><div class="b et-b">${[[v.all-v.open,k],[v.open,k+' o']].map(([m,c])=>m?`<i class="${c}" style="width:${m/mx*100}%"></i>`:'').join('')}</div><small>Fait : ${hm(v.all-v.open)} · À faire : ${hm(v.open)}</small></div>`;
+  el('etBal').innerHTML=`<div class="sp-b"><div><div class="who">${a}</div><div class="big et-g">${b}</div><div class="who">${c}</div></div>${fix?'<button class="btn-ghost" id="etFix" onclick="etBalance()">Rééquilibrer</button>':''}</div>${tot?`<div class="sp-bars">${bar('Toi',s.moi,'m')}${bar(Name,s.associe,'h')}</div>`:''}`;
+  const open=w=>E.tasks.filter(t=>!t.done&&t.who===w).sort((x,y)=>(x.due||'9').localeCompare(y.due||'9')||x.created_at.localeCompare(y.created_at));
+  [['moi','etMoi'],['associe','etLui']].forEach(([w,id])=>{const L=open(w);el(id).innerHTML=L.map(t=>etRow(t,W)).join('')||'<p class="sp-e">Rien à faire.</p>';el(id+'T').textContent=L.length?hm(s[w].open):''});
+  const F=E.tasks.filter(t=>t.done).sort((x,y)=>String(y.done_at||y.created_at).localeCompare(String(x.done_at||x.created_at)));
+  el('etFaitBox').style.display=F.length?'':'none';el('etFaitT').textContent=hm(F.reduce((t,x)=>t+x.min,0));
+  el('etFait').innerHTML=F.slice(0,ET.all?999:6).map(t=>etRow(t,W)).join('')+(F.length>6?`<button class="btn-ghost et-all" onclick="etAll()">${ET.all?'Voir moins':`Tout voir (${F.length})`}</button>`:'');
+  ET.hot=null;
+}
+const etSay=(html,bad)=>{const m=el('etMsg');m.innerHTML=html;m.classList.toggle('r',!!bad)};
+window.etAll=()=>{ET.all=!ET.all;renderEcomTasks()};
+window.etDone=async(id,v)=>{const set=x=>{const t=E.tasks.find(y=>y.id===id);if(t){t.done=x;t.done_at=x?new Date().toISOString():null}renderEcomTasks()};set(v);try{await etApi({action:'done',id,done:v})}catch(e){set(!v);toast(e.message)}};
+window.etBalance=async()=>{el('etFix').disabled=true;try{const j=await etApi({action:'balance'});etSay('');toast(j.moved?`${pl(j.moved,'tâche')} ${j.moved>1?'ont':'a'} changé de main`:'C’est déjà le mieux possible')}catch(e){toast(e.message);renderEcomTasks()}};
+const etWho=w=>{ET.who=w;el('etmWho').querySelectorAll('button').forEach(b=>{const on=b.dataset.w===w;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)})};
+window.etOpen=id=>{const t=E.tasks.find(x=>x.id===id);if(!t)return;ET.id=id;el('etmTitle').value=t.title;el('etmTime').innerHTML=etOpts(t.min);el('etmDue').value=t.due||'';el('etmWho').querySelector('[data-w="associe"]').textContent=spWhoName().S;etWho(t.who);openModal('modalEt')};
+function etInit(){
+  el('etTime').innerHTML=etOpts(0,'Kōdo estime');el('etInvite').onclick=()=>{spInviteModal();openModal('modalInvite')};
+  el('etmWho').querySelectorAll('button').forEach(b=>b.onclick=()=>etWho(b.dataset.w));
+  el('etForm').onsubmit=async e=>{e.preventDefault();const t=el('etTitle').value.trim(),m=+el('etTime').value,b=el('etAdd');if(b.disabled)return;if(!t){etSay('Écris la tâche.',1);el('etTitle').focus();return}
+    b.disabled=true;b.textContent=m?'Ajout…':'Estimation…';etSay('');
+    try{const j=await etApi({action:'add',title:t,...(m?{min:m}:{}),...(el('etDue').value?{due:el('etDue').value}:{})}),a=j.added;el('etTitle').value=el('etTime').value=el('etDue').value='';ET.hot=a.id;renderEcomTasks();
+      etSay(`<b>${esc(a.title)}</b> est pour ${a.who==='moi'?'toi':esc(spWhoName().o)}, ${a.est?`environ ${hm(a.min)}. Si c’est faux, clique dessus pour changer le temps.`:`${hm(a.min)}.`}`)}
+    catch(x){etSay(esc(x.message),1)}finally{b.disabled=false;b.textContent='Ajouter'}};
+  el('etmOk').onclick=async()=>{const b=el('etmOk'),title=el('etmTitle').value.trim();if(!title){toast('Écris la tâche');return}b.disabled=true;
+    try{await etApi({action:'edit',id:ET.id,title,min:+el('etmTime').value,due:el('etmDue').value||null,who:ET.who});closeModal('modalEt')}catch(e){toast(e.message)}finally{b.disabled=false}};
+  el('etmDel').onclick=()=>{const t=E.tasks.find(x=>x.id===ET.id);if(!t)return;confirmDialog('Supprimer cette tâche ?',`« ${t.title} » : son temps (${hm(t.min)}) ne comptera plus dans le partage.`,async()=>{try{await etApi({action:'delete',id:t.id});closeModal('modalEt');toast('Tâche supprimée')}catch(e){toast(e.message)}})};
 }
 
 /* --- Connexions + réglages --- */
@@ -3792,7 +3877,7 @@ function ecoModal(title,fields,onOk){
 async function ecoInsert(table,row){const {error}=await sb.from(table).insert({...row,user_id:S.user.id});if(error){toast('Erreur : '+error.message);return false}await ecomLoad();ecoRenderAll();toast('Enregistré')}
 async function ecoDel(table,id){if(!confirm('Supprimer ?'))return;const {error}=await sb.from(table).delete().eq('id',id);if(error){toast('Erreur : '+error.message);return}await ecomLoad();ecoRenderAll()}
 
-function ecoRenderAll(){[renderEcom,renderEcomOrders,renderEcomProducts,renderEcomAds,renderEcomSplit,renderEcomConn,renderGlobal].forEach(f=>{try{f()}catch(e){console.error(e)}})}
+function ecoRenderAll(){[renderEcom,renderEcomOrders,renderEcomProducts,renderEcomAds,renderEcomSplit,renderEcomTasks,renderEcomConn,renderGlobal].forEach(f=>{try{f()}catch(e){console.error(e)}})}
 
 async function ecoSyncNow(){
   const b=el('ecoSyncBtn');b.disabled=true;b.textContent='Synchro…';
@@ -3832,8 +3917,8 @@ async function ecomInit(){
   el('ecoOrderSearch').oninput=e=>{E.search=e.target.value;renderEcomOrders()};
   el('globalMonth').onchange=renderGlobal;
   el('ecoAddProduct').onclick=()=>ecoModal('Ajouter un produit',[{id:'title',label:'Nom',full:1},{id:'sku',label:'SKU (optionnel)'},{id:'unit_cost',label:'Coût unité (€)',type:'number',step:'0.01'},{id:'shipping_cost',label:'Envoi unité (€)',type:'number',step:'0.01'}],v=>v.title?ecoInsert('ecom_products',{title:v.title,sku:v.sku||null,unit_cost:+v.unit_cost||0,shipping_cost:+v.shipping_cost||0}):(toast('Nom obligatoire'),false));
-  el('ecoAddSpend').onclick=()=>spGo('pub');spInit();
-  document.querySelector('nav [data-view="ecom-split"]').addEventListener('click',async()=>{await ecomLoad();ecoRenderAll()});
+  el('ecoAddSpend').onclick=()=>spGo('pub');spInit();etInit();
+  document.querySelectorAll('nav [data-view="ecom-split"],nav [data-view="ecom-tasks"]').forEach(b=>b.addEventListener('click',async()=>{await ecomLoad();ecoRenderAll()}));
   await ecomLoad();ecoRenderAll();ecoRealtime();
   setInterval(async()=>{if(document.hidden)return;await ecomLoad();ecoRenderAll()},5*60*1000);
   const m=localStorage.getItem('kodo_mode');if(m==='ecom'||m==='global')ecoSetMode(m);else{document.body.dataset.mode='luxe';document.querySelectorAll('#modeSw button').forEach(b=>b.classList.toggle('on',b.dataset.mode==='luxe'))}
