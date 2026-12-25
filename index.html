@@ -547,6 +547,9 @@ body{overflow-x:hidden}
 @media (prefers-reduced-motion:reduce){.orb,.orb::after{animation:none!important}.jv-panel{transition:none}}
 .dcard .bar i.h{background:repeating-linear-gradient(135deg,var(--green) 0 4px,rgba(31,157,107,.35) 4px 8px)}.kln b.h{color:var(--green)}.ksim+.ksim{margin-top:6px}
 .kpm{margin-top:12px;padding-top:8px;border-top:1px solid var(--border);font-size:12.5px}.kpm div{display:flex;justify-content:space-between;gap:10px;padding:3px 0}.kpm span{color:var(--text-muted)}.kpm b{font-weight:500;color:var(--green);font-variant-numeric:tabular-nums}
+#modalActionsTitle,#listedTitle{padding-right:34px}.nw{white-space:nowrap;font-style:normal}
+.list-hint{font-size:13px;color:var(--text-muted);line-height:1.5;margin:-10px 0 16px}.list-hint:empty{display:none}.list-hint div{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+@media (max-width:900px){#modalActions .action-grid{grid-template-columns:1fr 1fr;gap:8px}#modalActions .action-btn{padding:13px 12px}}
 .jv-more{border:0;border-top:1px solid var(--border);background:transparent;width:100%;padding:11px 0;font:500 13px var(--font);color:var(--blue);cursor:pointer;text-align:left}
 .ksim{display:flex;align-items:center;gap:8px;margin-top:8px;padding:10px 12px;border-radius:12px;border:1px dashed var(--border)}
 .ksim>div{flex:1;min-width:0}.ksim b{display:block;font-size:13px;font-weight:500}.ksim span{font-size:11.5px;color:var(--text-muted)}
@@ -1291,8 +1294,11 @@ body[data-mode="ecom"] .m-luxe,body[data-mode="global"] .m-luxe{display:none!imp
     <h2 id="modalActionsTitle">Actions</h2>
     <p style="font-size:13px;color:var(--text-muted);margin-top:-12px">Statut : <span id="modalActionsStatus"></span></p>
     <div class="action-grid">
-      <button class="action-btn" data-act="listed"><span class="ab-label">Marquer listé</span><span class="ab-desc">Plateforme + prix</span></button>
+      <button class="action-btn" data-act="listed"><span class="ab-label" id="actListedLabel">Marquer listé</span><span class="ab-desc" id="actListedDesc">Plateforme + prix</span></button>
       <button class="action-btn" data-act="sold"><span class="ab-label">Marquer vendu</span><span class="ab-desc">Prix final TTC</span></button>
+      <button class="action-btn" data-act="repost" id="actRepost"><span class="ab-label">Renouveler (repost)</span><span class="ab-desc">Le compteur repart à 0 jour</span></button>
+      <button class="action-btn" data-act="unlist" id="actUnlist"><span class="ab-label">Enlever l’annonce</span><span class="ab-desc">Plus en ligne, reste en stock</span></button>
+      <button class="action-btn" data-act="unsold" id="actUnsold"><span class="ab-label">Sac retourné</span><span class="ab-desc">Repasse en stock, à revendre</span></button>
       <button class="action-btn" data-act="unavail" id="actUnavail"><span class="ab-label" id="actUnavailLabel">Indisponible</span><span class="ab-desc" id="actUnavailDesc">Réparation, nettoyage…</span></button>
       <button class="action-btn" data-act="ec" id="actEc"><span class="ab-label">Cotation Easy Cash</span><span class="ab-desc" id="actEcDesc">Cote, dépôt</span></button>
       <button class="action-btn" data-act="edit"><span class="ab-label">Éditer les infos</span><span class="ab-desc">Modifier la fiche</span></button>
@@ -1304,8 +1310,9 @@ body[data-mode="ecom"] .m-luxe,body[data-mode="global"] .m-luxe{display:none!imp
 <div class="overlay" id="modalListed">
   <div class="modal" style="position:relative;max-width:420px">
     <button class="close-x" data-close="modalListed">✕</button>
-    <h2>Marquer comme listé</h2>
-    <div class="fg-row"><div><label>Plateforme</label><select id="listPlatform"><option>Vinted</option><option>Vestiaire Collective</option><option>Rebag</option><option>Autre</option></select></div><div><label>Date</label><input type="date" id="listDate"/></div></div>
+    <h2 id="listedTitle">Marquer comme listé</h2>
+    <div class="list-hint" id="listHint"></div>
+    <div class="fg-row"><div><label>Plateforme</label><select id="listPlatform"><option>Vinted</option><option>Vestiaire Collective</option><option>Rebag</option><option>Autre</option></select></div><div><label id="listDateLabel">Date</label><input type="date" id="listDate"/></div></div>
     <div class="fg"><label>Prix de listing (€)</label><input type="number" id="listPrice" step="0.01"/></div>
     <div class="modal-actions"><button class="btn-ghost" data-close="modalListed">Annuler</button><button class="btn-chrome" id="confirmListed">Confirmer</button></div>
   </div>
@@ -1797,7 +1804,7 @@ function renderStock(){
     return true;
   });
   if(S.stockSort==='created_desc')list.sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
-  else if(S.stockSort==='dormant')list.sort((a,b)=>new Date(a.listed_at||'9999')-new Date(b.listed_at||'9999'));
+  else if(S.stockSort==='dormant')list.sort((a,b)=>new Date(a.listed_at?onlineSince(a):'9999')-new Date(b.listed_at?onlineSince(b):'9999'));
   else if(S.stockSort==='price_desc')list.sort((a,b)=>(b.target_price||0)-(a.target_price||0));
   else if(S.stockSort==='order')list.sort((a,b)=>orderKey(b.order_ref).localeCompare(orderKey(a.order_ref))||new Date(b.created_at)-new Date(a.created_at));
   const grid=el('bagsGrid');
@@ -1816,8 +1823,10 @@ el('sortBy').onchange=e=>{S.stockSort=e.target.value;renderStock()};
 
 window.openActions=(id)=>{
   S.currentBagId=id;const b=S.bags.find(x=>x.id===id);
-  el('modalActionsTitle').textContent=b.brand+' · '+b.model;
-  el('modalActionsStatus').textContent=(b.status==='stock'?'En stock':b.status==='listed'?'Listé':'Vendu')+(b.unavailable?' · indisponible'+(b.unavailable_reason?' ('+b.unavailable_reason+')':''):'');
+  el('modalActionsTitle').textContent=[b.brand,bagName(b)].filter(Boolean).join(' · ');
+  const on=b.status==='listed',rp=repostOf(b),dn=onlineDays(b);el('actRepost').style.display=el('actUnlist').style.display=on?'':'none';el('actUnsold').style.display=b.status==='sold'?'':'none';
+  el('actListedLabel').textContent=on?'Modifier l’annonce':'Marquer listé';el('actListedDesc').textContent=on?'Plateforme, prix, date':'Plateforme + prix';
+  el('modalActionsStatus').textContent=(b.status==='stock'?'En stock':on?`En ligne sur ${b.listed_platform||'Vinted'} · ${eur(b.listed_price||b.target_price)} · ${dn?pl(dn,'jour'):'depuis aujourd’hui'}${rp?` · renouvelée ${rp.n} fois`:''}`:`Vendu ${eur(b.sold_price)}${b.sold_at?' le '+frDate(b.sold_at):''} · ${b.payment_received?'payé':'à encaisser'}`)+(b.unavailable?' · indisponible'+(b.unavailable_reason?' ('+b.unavailable_reason+')':''):'');
   el('actUnavail').style.display=b.status==='sold'?'none':'';
   el('actEc').style.display=b.status==='sold'?'none':'';
   el('actEcDesc').textContent=b.easycash_quote?(b.easycash_status==='deposited'?'Déposé':'Coté')+' · '+Math.round(b.easycash_quote)+' €':'Cote, dépôt';
@@ -1828,10 +1837,13 @@ window.openActions=(id)=>{
 document.querySelectorAll('[data-act]').forEach(btn=>btn.onclick=()=>{
   const act=btn.dataset.act;const b=S.bags.find(x=>x.id===S.currentBagId);
   closeModal('modalActions');
-  if((act==='listed'||act==='sold')&&b.unavailable){toast('Sac indisponible ('+(b.unavailable_reason||'réparation')+') · remets-le disponible d\'abord');return}
+  if((act==='listed'||act==='sold'||act==='repost')&&b.unavailable){toast('Sac indisponible ('+(b.unavailable_reason||'réparation')+') · remets-le disponible d\'abord');return}
   if(act==='unavail'){setUnavailable(b,!b.unavailable);return}
   if(act==='ec'){el('ecQuote').value=b.easycash_quote||'';el('ecUntil').value=b.easycash_until||'';el('ecStatus').value=b.easycash_status||'quoted';ecMarginInfo();openModal('modalEc');return}
-  if(act==='listed'){el('listPrice').value=b.target_price||'';el('listDate').value=b.listed_at?b.listed_at.slice(0,10):toISODate(new Date());openModal('modalListed')}
+  if(act==='listed')openListed(b,b.status==='listed'?'edit':'new');
+  else if(act==='repost')openListed(b,'repost');
+  else if(act==='unsold')confirmDialog('Sac retourné ?',`${bagName(b)} repasse dans ton stock, à revendre. ${b.payment_received?'La vente ne compte plus dans ton bénéfice. Pense à ajuster ton compte si tu as remboursé l’acheteur.':`Les ${eur(b.sold_price)} ne comptent plus dans l’argent à encaisser.`}`,()=>unsellBag(b),'Remettre en stock');
+  else if(act==='unlist')confirmDialog('Enlever l’annonce ?',`${bagName(b)} ne sera plus en ligne dans Kōdo, mais reste dans ton stock. Pense à l’enlever aussi sur ${b.listed_platform||'Vinted'}.`,()=>unlistBag(b),'Enlever');
   else if(act==='sold'){el('soldPrice').value=b.listed_price||b.target_price||'';openModal('modalSold')}
   else if(act==='edit'){openBagModal(b)}
   else if(act==='delete'){confirmDialog('Supprimer le sac','Cette action est définitive.',async()=>{const {error}=await sb.from('bags').delete().eq('id',S.currentBagId);if(error){toast('Erreur: '+error.message);return}S.bags=S.bags.filter(x=>x.id!==S.currentBagId);renderStock();toast('Sac supprimé')})}
@@ -1841,15 +1853,39 @@ el('ecQuote').addEventListener('input',ecMarginInfo);
 async function ecUpdate(upd,msg){const b=S.bags.find(x=>x.id===S.currentBagId);const {error}=await sb.from('bags').update(upd).eq('id',b.id);if(error){toast('Erreur: '+error.message);return}Object.assign(b,upd);closeModal('modalEc');renderStock();try{renderStats()}catch(_){}toast(msg)}
 el('ecSave').onclick=()=>{const q=parseFloat(el('ecQuote').value);if(!(q>0)){toast('Indique la cote');return}ecUpdate({easycash_quote:q,easycash_until:el('ecUntil').value||null,easycash_status:el('ecStatus').value},'Cotation enregistrée')};
 el('ecRemove').onclick=()=>ecUpdate({easycash_quote:null,easycash_until:null,easycash_status:null},'Cotation retirée');
+/* mise en ligne (new), modification (edit) ou renouvellement (repost) d'une annonce : Kōdo seulement, rien n'est fait sur Vinted */
+function openListed(b,mode){
+  S.listMode=mode;const re=mode==='repost',ed=mode==='edit',n=onlineDays(b),np=re?priceCut(b):null,P=el('listPlatform'),pf=b.listed_platform||'Vinted';
+  el('listedTitle').textContent=re?'Renouveler l’annonce':ed?'Modifier l’annonce':'Marquer comme listé';
+  P.value=[...P.options].some(o=>o.value===pf)?pf:'Autre';
+  el('listPrice').value=(mode==='new'?0:b.listed_price)||b.target_price||'';
+  el('listDateLabel').textContent=re?'Date du repost':'Date';
+  el('listDate').value=ed&&b.listed_at?b.listed_at.slice(0,10):kToday();
+  el('listHint').innerHTML=re?`${esc(bagName(b))}, ${n?`en ligne depuis ${pl(n,'jour')}`:'en ligne depuis aujourd’hui'}. Reposte-la sur ${esc(pf)}, puis valide ici.${np?`<div><button type="button" class="chip" data-p="${+b.listed_price}">Garder ${eur(b.listed_price)}</button><button type="button" class="chip" data-p="${np}">Baisser à ${eur(np)}</button></div>`:''}`:'';
+  el('listHint').querySelectorAll('[data-p]').forEach(c=>c.onclick=()=>{el('listPrice').value=c.dataset.p});
+  el('confirmListed').textContent=re?'Renouveler':ed?'Enregistrer':'Confirmer';openModal('modalListed');
+}
 el('confirmListed').onclick=async()=>{
-  const b=S.bags.find(x=>x.id===S.currentBagId);
-  const dateVal=el('listDate').value;
-  const listedAt=dateVal?new Date(dateVal).toISOString():new Date().toISOString();
-  const upd={status:'listed',listed_platform:el('listPlatform').value,listed_price:parseFloat(el('listPrice').value)||0,listed_at:listedAt};
-  const {error}=await sb.from('bags').update(upd).eq('id',b.id);
-  if(error){toast('Erreur: '+error.message);return}
-  Object.assign(b,upd);closeModal('modalListed');renderStock();toast('Sac marqué listé')
+  const b=S.bags.find(x=>x.id===S.currentBagId),mode=S.listMode||'new',btn=el('confirmListed'),day=el('listDate').value||kToday();if(btn.disabled)return;btn.disabled=true;
+  try{
+    const upd={status:'listed',listed_platform:el('listPlatform').value,listed_price:parseFloat(el('listPrice').value)||(mode==='repost'?+b.listed_price:0)||0};
+    if(mode==='repost'){const e=await saveReposts(r=>{r[b.id]={d:day,n:((r[b.id]||{}).n||0)+1}});if(e){toast('Erreur: '+e.message);return}}
+    else{upd.listed_at=new Date(day).toISOString();if(b.status==='sold')Object.assign(upd,{sold_price:null,sold_at:null,payment_received:false});if(mode==='new')await forgetBag(b)}
+    const {error}=await sb.from('bags').update(upd).eq('id',b.id);
+    if(error){toast('Erreur: '+error.message);return}
+    Object.assign(b,upd);closeModal('modalListed');renderAll();toast(mode==='repost'?'Annonce renouvelée, compteur à 0':mode==='edit'?'Annonce modifiée':'Sac marqué listé')
+  }finally{btn.disabled=false}
 };
+async function unlistBag(b){
+  const upd={status:'stock',listed_at:null,listed_platform:null},{error}=await sb.from('bags').update(upd).eq('id',b.id);
+  if(error){toast('Erreur: '+error.message);return}
+  Object.assign(b,upd);await forgetBag(b);renderAll();toast('Annonce enlevée')
+}
+async function unsellBag(b){
+  const upd={status:'stock',sold_price:null,sold_at:null,payment_received:false,listed_at:null,listed_platform:null},{error}=await sb.from('bags').update(upd).eq('id',b.id);
+  if(error){toast('Erreur: '+error.message);return}
+  Object.assign(b,upd);await forgetBag(b);renderAll();toast('Sac remis en stock')
+}
 el('confirmSold').onclick=async()=>{
   const b=S.bags.find(x=>x.id===S.currentBagId);
   const upd={status:'sold',sold_price:parseFloat(el('soldPrice').value)||0,sold_at:new Date().toISOString(),payment_received:false};
@@ -2954,8 +2990,18 @@ function renderLive(){const n=soldWeek().length;const p=el('livePill');if(p)p.in
 /* Le plan (commandes, budgets, dates, prix max) est privé : il vit dans user_prefs.settings.plan et .plan_buy, jamais dans ce fichier public.
    plan : {'AAAA-MM':{goal:[min,max],refs:[commandes comptées ce mois],rule,rules,orders:[{pay,budget,min,from,by,last,bags,buy:{famille:n}}],out:[[date,montant,libellé]],arrive:{ref:date}}}
    plan_buy : {famille:[modèle, prix max frais compris, enchère max ¥, bénéfice moyen]} */
+/* on relit les réglages avant d'écrire : un vieil onglet ne doit pas effacer le plan */
+async function saveSettings(patch){const {data,error:e}=await sb.from('user_prefs').select('settings').eq('user_id',S.user.id).maybeSingle();if(e)return e;const cur=(data&&data.settings)||{},st={...cur,...(typeof patch==='function'?patch(cur):patch)};
+  const {error}=await sb.from('user_prefs').upsert({user_id:S.user.id,settings:st,updated_at:new Date().toISOString()},{onConflict:'user_id'});if(error)return error;S.settings=st;return null}
+/* renouvellements : settings.reposts = {id du sac:{d: dernier repost, n: nombre}}. bags.listed_at garde la 1re mise en ligne, pour les vrais délais de vente */
+const saveReposts=f=>saveSettings(cur=>{const r={...(cur.reposts||{})};f(r);return {reposts:r}});
+/* nouvelle vie du sac (remis en stock ou relisté) : on oublie ses reposts et son exclusion des comptes */
+const forgetBag=async b=>{const st=S.settings||{};if(!(b.id in (st.reposts||{}))&&!(b.id in (st.count||{})))return null;return saveSettings(cur=>{const r={...(cur.reposts||{})},c={...(cur.count||{})};delete r[b.id];delete c[b.id];return {reposts:r,count:c}})};
+const repostOf=b=>((S.settings&&S.settings.reposts)||{})[b.id]||null;
+const onlineSince=b=>{const a=b.listed_at||b.created_at,r=repostOf(b);return r&&new Date(r.d)>new Date(a)?r.d:a};
+const onlineDays=b=>Math.max(0,daysSince(onlineSince(b)));
 const buyOf=k=>((S.settings&&S.settings.plan_buy)||{})[k]||[k,0,0,0];
-/* virements : un sac arrive ~8 j après la vente, un cadenas ~9 j (mêmes dates limites que les sacs) ; au-delà, la vente est « à gérer » et n'est pas comptée */
+/* virements : un sac arrive ~8 j après la vente, un cadenas ~9 j (mêmes dates limites que les sacs). Toute vente de sac compte tant qu'Ali ne l'exclut pas */
 const BAG_PAY=8,BAG_MAX=10,PAD_PAY=9,PAD_MAX=14;
 const K={cash:null,sales:'listed',pad:14,open:null,padSel:null,more:false,sim:0,pace:null,month:null,old:false,ord:null,ordT:false,ords:[],day:null,ins:[],speak:false,rec:null,timer:null};
 try{K.speak=localStorage.getItem('kodo_speak')==='1'}catch(_){}
@@ -2988,8 +3034,8 @@ function planOut(end){const r=[],t=kToday();Object.entries(planObj()).forEach(([
 /* « À payer » : avant la prochaine commande, ou plus tard (Ali bascule d'un clic) */
 const payLater=p=>{const L=S.settings&&S.settings.pay_later;return Array.isArray(L)?L.includes(p.id):/envoi séparé|à rendre/i.test(p.description||'')};
 window.kLater=async id=>{const all=S.stockPayables||[];let L=all.filter(payLater).map(p=>p.id);L=L.includes(id)?L.filter(x=>x!==id):[...L,id];
-  const st={...(S.settings||{}),pay_later:L};S.settings=st;renderBrief();kCards();renderDashTimeline();
-  const {error}=await sb.from('user_prefs').upsert({user_id:S.user.id,settings:st,updated_at:new Date().toISOString()},{onConflict:'user_id'});if(error)toast('Erreur : '+error.message)};
+  S.settings={...(S.settings||{}),pay_later:L};renderBrief();kCards();renderDashTimeline();
+  const e=await saveSettings({pay_later:L});if(e)toast('Erreur : '+e.message)};
 
 /* ---- cadenas à vendre : rythme prudent (user_prefs.settings.pad_pace), prix plancher, mêmes dates limites que les sacs ---- */
 const padPace=()=>{const v=(S.settings||{}).pad_pace;return v!=null&&v!==''&&+v>=0?+v:Math.round(padDailyAvg())};
@@ -2998,9 +3044,18 @@ const padCost=()=>{const L=S.padlockLots.filter(l=>l.current_qty>0),q=sum(L,l=>l
 function padPlan(by,pace){const p=pace==null?padPace():pace,d=inDays(by)+1;if(d<=0||!(p>0))return {n:0,v:0,by};const n=Math.round(Math.min(padStockQty(),Math.max(0,p-padSoldOn(kToday()))+p*(d-1)));return {n,v:n*padNet(),by}}
 const padFor=o=>{const prev=planOrders().filter(x=>x.by<o.by).pop(),a=padPlan(o.by),b=prev?padPlan(prev.by):{n:0,v:0};return {n:a.n-b.n,v:a.v-b.v}};
 
+/* ---- ventes et entrées à encaisser : comptées ou exclues à la main (user_prefs.settings.count). Une vente compte par défaut, une « autre entrée » de Tréso non ---- */
+const isCounted=(id,def)=>{const c=(S.settings||{}).count||{};return id in c?!!c[id]:def};
+const waitEntries=()=>(S.entries||[]).filter(e=>!(e.waiting_for_sale&&!e.is_paid));
+window.kCount=async(id,v)=>{S.settings={...(S.settings||{}),count:{...((S.settings||{}).count||{}),[id]:v}};renderBrief();kCards();kOrdersCard();renderDashTimeline();
+  const e=await saveSettings(cur=>({count:{...(cur.count||{}),[id]:v}}));if(e)toast('Erreur : '+e.message)};
+
 /* ---- argent disponible à une date ---- */
 function cashPlan(until,order,pace){const end=dayISO(until),pads_=padPlan(order?order.by:plus(until,-PAD_PAY),pace),t=kToday(),inn=[],todo=[],out=[],later=[],exp=[];let after=0;
-  S.bags.filter(b=>b.status==='sold'&&!b.payment_received&&b.sold_at).forEach(b=>{const x={lab:bagName(b),v:myShareBag(b),d:plus(b.sold_at,BAG_PAY),id:b.id};if(daysSince(b.sold_at)>BAG_MAX)todo.push(x);else if(x.d<=end)inn.push(x);else after+=x.v});
+  // vente plus ancienne que le délai habituel, ou entrée libre : attendue sous 5 jours, au plus tard le jour de la prochaine commande
+  const soon=(o=>{const a=plus(isoD(t),5);return o&&o.pay<a?o.pay:a})(nextOrders()[0]),put=(x,on)=>{if(!on)todo.push(x);else if(x.d<=end)inn.push(x);else after+=x.v};
+  S.bags.filter(b=>b.status==='sold'&&!b.payment_received&&b.sold_at).forEach(b=>{const old=daysSince(b.sold_at)>BAG_MAX;put({lab:bagName(b)+(b.partner?' ½':'')+(old?` (vendu le ${frDate(b.sold_at)})`:''),v:myShareBag(b),d:old?soon:plus(b.sold_at,BAG_PAY),id:b.id},isCounted(b.id,true))});
+  waitEntries().forEach(e=>put({lab:`${e.description} (entrée du ${frDate(isoD(e.date||dayISO(e.created_at)))})`,v:+e.amount||0,d:soon,id:e.id,ent:true},isCounted(e.id,false)));
   const pads=[],padT=[];
   padlockSalesPending().forEach(s=>{const x={v:padSaleMine(s),d:plus(s.sale_date,PAD_PAY)};if(daysSince(s.sale_date)>PAD_MAX)padT.push(x);else if(x.d<=end)pads.push(x);else after+=x.v});
   if(pads.length)inn.push({lab:pads.length+' cadenas',v:sum(pads,x=>x.v),n:pads.length,list:pads});if(padT.length)todo.push({lab:padT.length+' cadenas',v:sum(padT,x=>x.v)});
@@ -3016,7 +3071,7 @@ function simPool(o){const by=o?o.by:dayISO(kHorizon());return S.bags.filter(b=>b
 function fund(o){const c=cashPlan(isoD(o.pay),o),miss=Math.max(0,o.budget-c.end),p=simPool(o),avg=p.length?sum(p,bagPrice)/p.length:0;return {c,dispo:c.end,miss,n:avg?Math.ceil(miss/avg):0,max:p.length}}
 function payGroups(){const g={Sandy:0,'TVA DHL':0,Autre:0};(S.stockPayables||[]).forEach(p=>{const t=p.description||'';g[/dhl|tva/i.test(t)?'TVA DHL':/sandy/i.test(t)?'Sandy':'Autre']+=+p.amount||0});return Object.entries(g).filter(x=>x[1])}
 /* baisse proposée : 5 % après 14 jours, 7 % après 21, jamais sous coût + 15 % */
-function priceCut(b){const p=+b.listed_price||0,n=daysSince(b.listed_at||b.created_at);if(!p||n<14)return null;const np=Math.round(p*(n>=21?.93:.95)/5)*5;const floor=(+b.buy_price||0)*1.15;return np<p&&np>=floor?np:null}
+function priceCut(b){const p=+b.listed_price||0,n=onlineDays(b);if(!p||n<14)return null;const np=Math.round(p*(n>=21?.93:.95)/5)*5;const floor=(+b.buy_price||0)*1.15;return np<p&&np>=floor?np:null}
 
 /* ---- commandes du mois (mois d'achat) ---- */
 function refMonth(ref,created){for(const [m,p] of Object.entries(planObj()))if((p.refs||[]).includes(ref))return m;const c=new Date(created||Date.now()),g=/(\d{1,2})\/(\d{1,2})/.exec(ref||'');if(!g)return dayISO(c).slice(0,7);const mo=+g[2],cm=c.getMonth()+1;let y=c.getFullYear();if(mo-cm>6)y--;else if(cm-mo>6)y++;return `${y}-${String(mo).padStart(2,'0')}`}
@@ -3072,7 +3127,7 @@ function kInsights(){const L=[],t=kToday(),T=saleTarget(),F=nextOrders()[0];
   const pub=S.bags.filter(b=>b.status==='stock'&&b.received!==false&&!b.unavailable&&daysSince(b.created_at)>=4).sort((a,b)=>daysSince(b.created_at)-daysSince(a.created_at));
   if(pub.length)L.push({c:'b',h:`${pl(pub.length,'sac')} à mettre en ligne.`,t:`${pl(pub.length,'sac')} chez toi, pas en ligne`,s:pub.map(bagName).join(' · ')+` · ${eur(sum(pub,b=>+b.target_price||0))} de revente`,a:pub.slice(0,2).map(b=>['Annonce '+bagName(b),()=>{openPhotos();el('phBag').value=b.id}])});
   arrivals().slice(0,1).forEach(a=>{const n=inDays(a.d);L.push({c:'b',h:'Un arrivage à préparer.',t:`${[a.bags?pl(a.bags,'sac'):'',a.pads?a.pads+' cadenas':''].filter(Boolean).join(' et ')} ${n>0?`arrivent vers ${wd(a.d)}`:'attendus maintenant'}`,s:a.bags?`À nettoyer et mettre en ligne le jour même · ${eur(a.val)} de revente en sacs`:'À ajouter au stock dès réception',a:[['C’est reçu',()=>kReceive(a)]]})});
-  S.bags.filter(b=>b.status==='listed').map(b=>[b,priceCut(b)]).filter(x=>x[1]).sort((a,b)=>daysSince(b[0].listed_at)-daysSince(a[0].listed_at)).slice(0,2).forEach(([b,np])=>L.push({c:'o',h:`${bagName(b)} à baisser.`,t:`${bagName(b)} en ligne depuis ${daysSince(b.listed_at||b.created_at)} jours`,s:`${eur(b.listed_price)} → ${eur(np)} · il te reste ${eur((np-(+b.buy_price||0))*shareOf(b))} de bénéfice`,a:[[`Passer à ${eur(np)}`,()=>kCut(b,np)],['Voir',()=>openActions(b.id)]]}));
+  S.bags.filter(b=>b.status==='listed').map(b=>[b,priceCut(b)]).filter(x=>x[1]).sort((a,b)=>onlineDays(b[0])-onlineDays(a[0])).slice(0,2).forEach(([b,np])=>L.push({c:'o',h:`${bagName(b)} à baisser.`,t:`${bagName(b)} en ligne depuis ${onlineDays(b)} jours`,s:`${eur(b.listed_price)} → ${eur(np)} · il te reste ${eur((np-(+b.buy_price||0))*shareOf(b))} de bénéfice`,a:[[`Passer à ${eur(np)}`,()=>kCut(b,np)],['Voir',()=>openActions(b.id)]]}));
   const fr=friend();if(fr.left.length||fr.owe>1)L.push({c:'g',h:'Ton ami.',t:fr.left.length?`Ton ami : encore ${pl(fr.left.length,'sac')} à vendre`:'Ton ami : tout est vendu',s:[fr.owe>1?`${eur(fr.owe)} à lui rendre sur ${fr.sold.length>1?`les ${fr.sold.length} vendus`:'celui vendu'}`:'',fr.left.map(bagName).join(' · ')].filter(Boolean).join(' · '),a:[['Voir ses sacs',()=>goStockView('partner')]]});
   const rep=S.bags.filter(b=>b.unavailable&&b.status!=='sold');
   if(rep.length)L.push({c:'g',h:'Une réparation à finir.',t:`${pl(rep.length,'sac')} en réparation`,s:rep.map(b=>`${bagName(b)} · ${b.unavailable_reason||'à réparer'} · ${eur(bagPrice(b))}`).join(' · '),a:[['Voir',()=>openActions(rep[0].id)]]});
@@ -3093,7 +3148,7 @@ function kWeek(){const t=kToday(),end=plus(isoD(t),6),L=[],T=saleTarget(),add=(x
   const pub=S.bags.filter(b=>b.status==='stock'&&b.received!==false&&!b.unavailable);if(pub.length)add(`Mettre en ligne ${pl(pub.length,'sac')} : ${pub.map(bagName).join(', ')}`,plus(isoD(t),1));
   arrivals().filter(a=>a.d<=end&&a.bags).forEach(a=>add(`Nettoyer et mettre en ligne ${pl(a.bags,'sac')} de l’arrivage`,a.d));
   S.bags.filter(b=>b.unavailable&&b.status!=='sold').forEach(b=>add(`Réparer le ${bagName(b)} (${(b.unavailable_reason||'réparation').replace(/^réparation /i,'')})`,plus(isoD(t),4)));
-  S.bags.filter(b=>b.status==='listed'&&priceCut(b)).sort((a,b)=>new Date(a.listed_at)-new Date(b.listed_at)).slice(0,2).forEach(b=>add(`Baisser le ${bagName(b)} à ${eur(priceCut(b))}`,t));
+  S.bags.filter(b=>b.status==='listed'&&priceCut(b)).sort((a,b)=>onlineDays(b)-onlineDays(a)).slice(0,2).forEach(b=>add(`Baisser le ${bagName(b)} à ${eur(priceCut(b))}`,t));
   nextOrders().filter(o=>o.pay<=end).forEach(o=>add(`Payer la commande (~${eur(o.budget)})`,o.pay));
   return L.sort((a,b)=>(b.goal?1:0)-(a.goal?1:0)||a.due.localeCompare(b.due))}
 function renderWeek(){const box=el('dWeek');if(!box)return;const t=kToday(),T=saleTarget(),have=new Set(S.tasks.filter(x=>x.due_date&&x.due_date.slice(0,10)===t).map(x=>x.title)),W=kWeek().filter(w=>w.goal||!have.has(w.x));
@@ -3102,15 +3157,17 @@ window.jvWeek=()=>{jvOpen();const t=kToday(),W=kWeek();ceoAppend('me','Objectifs
 window.jvWeekTasks=async btn=>{btn.disabled=true;const have=new Set(S.tasks.filter(x=>!x.is_done).map(x=>x.title)),rows=kWeek().filter(w=>!have.has(w.x)).map(w=>({title:w.x,category:'Business',description:null,due_date:new Date(w.due).toISOString(),is_done:false,subtasks:[]}));
   if(!rows.length){btn.textContent='Déjà dans tes tâches';return}const {data,error}=await sb.from('tasks').insert(rows).select();if(error){btn.disabled=false;toast('Erreur : '+error.message);return}S.tasks.unshift(...(data||[]));renderTasks();renderCal();renderDash();btn.textContent=`${pl(rows.length,'tâche')} ajoutée${rows.length>1?'s':''} ✓`};
 /* ce que l'IA doit savoir du plan, au moment de la question */
-function kBrain(){const T=saleTarget(),F=nextOrders()[0],f=F&&fund(F),fr=friend(),R=n=>Math.round(n),C=f?f.c:cashPlan(kHorizon()),padW=sum(padlockSalesPending(),padSaleMine),all=C.tIn+C.tTodo+C.after;return {
+function kBrain(){const T=saleTarget(),F=nextOrders()[0],f=F&&fund(F),fr=friend(),R=n=>Math.round(n),C=f?f.c:cashPlan(kHorizon()),padW=sum(padlockSalesPending(),padSaleMine),all=C.tIn+C.tTodo+C.after-sum(waitEntries(),e=>+e.amount||0);return {
   objectif_ventes:T?{sacs_a_vendre:T.bags,deja_vendus:soldFor(T),limite:T.by,pour_la_commande_du:T.pay}:null,
   prochaine_commande:F?{paiement:F.pay,budget_eur:F.budget,argent_dispo_ce_jour_la_eur:R(f.dispo),dont_cadenas_a_vendre_d_ici_la_eur:R(f.c.pads.v),manque_eur:R(f.miss),sacs_a_vendre_pour_couvrir_le_manque:f.miss>0?(f.n<=f.max?f.n:null):0,sacs_dispo_pour_ca:f.max}:null,
-  argent_a_encaisser_eur:{total:R(all),compose_de:{sacs:R(all-padW),cadenas:R(padW)},rentre_avant_la_prochaine_commande:R(C.tIn),a_gerer_inclus_dans_le_total:R(C.tTodo)},
+  argent_a_encaisser_eur:{total:R(all),compose_de:{sacs:R(all-padW),cadenas:R(padW)},rentre_avant_la_prochaine_commande:R(C.tIn)},
+  pas_compte_dans_l_argent_dispo:C.todo.map(x=>`${x.lab} : ${R(x.v)} €`),
   cadenas_prevus:{rythme_prudent_par_jour:padPace(),prix_prudent_eur:PAD_FLOOR,objectif_par_jour:PAD_DAY_GOAL,par_commande:nextOrders().map(o=>{const p=padFor(o);return {paiement:o.pay,a_vendre_avant:o.by,nombre:p.n,argent_eur:R(p.v)}}),note:'deja compris dans argent_dispo_ce_jour_la_eur'},
   plan:Object.fromEntries(Object.entries(planObj()).map(([m,p])=>[m,{objectif_benefice_sacs_eur:p.goal,commandes:(p.orders||[]).map(o=>({paiement:o.pay,budget_eur:o.budget,vendre_avant:o.by,sacs_a_vendre:o.bags,a_acheter:o.buy}))}])),
   prix_max_achat_frais_compris:Object.fromEntries(Object.values((S.settings&&S.settings.plan_buy)||{}).map(b=>[b[0],`${b[1]} € (~${b[2]} ¥)`])),regles_du_plan:Object.values(planObj()).map(p=>p.rules).filter(Boolean).join(' '),
   nouvelles_commandes:(N=>({mois:N.m,benefice_deja_achete_eur:R(N.got),benefice_a_acheter_eur:R(N.next),deja_achete:N.adv.map(g=>({commande:g.key,achats:kinds(g),cout_eur:R(g.cost),benefice_prevu_eur:R(g.tot)})),a_venir:N.P.map(p=>({commande:p.n,paiement:p.o.pay,budget_eur:p.o.budget,achats:[p.g?kinds(p.g):'',Object.keys(p.left).length?'à acheter : '+buyTxt(p.left):''].filter(Boolean).join(' + '),benefice_prevu_eur:R(p.tot)}))}))(newOrders()),
   anciennes_commandes_par_mois_d_achat:Object.fromEntries([...new Set(orderGroups().map(g=>g.m))].filter(m=>m<newOrders().m).map(m=>[m,orderGroups().filter(g=>g.m===m).map(g=>({commande:g.key,sacs:g.bags.length,cadenas:g.pads,achats_eur:R(g.cost),sacs_vendus:g.sold,benefice_gagne_eur:R(g.won),benefice_a_venir_eur:R(g.todo),en_route:g.way}))])),
+  annonces_renouvelees:S.bags.filter(b=>b.status==='listed'&&repostOf(b)).map(b=>({id:b.id,sac:bagName(b),renouvelee_le:repostOf(b).d,fois:repostOf(b).n})),
   ami:{sacs_a_vendre:fr.left.map(bagName),a_lui_rendre_eur:R(fr.owe)},objectifs_7_jours:kWeek().map(w=>`${w.x} (${w.due})`).concat(`Cadenas : ${PAD_DAY_GOAL} par jour`)}}
 
 /* argent des cadenas : déjà vendus, puis à vendre avant la prochaine date limite */
@@ -3128,19 +3185,19 @@ window.kSim=d=>{K.sim=Math.max(0,Math.min(simPool(cashOrder()).length,K.sim+d));
 function kCards(){
   // argent : une vue par commande à venir ; sans plan, jeudi / 15 j / 30 j
   const NO=nextOrders().slice(0,3);if(NO.length?!NO.some(o=>o.pay===K.cash):!['thu',15,30].includes(K.cash))K.cash=NO.length?NO[0].pay:'thu';
-  const o=cashOrder(),until=kHorizon(),pace=K.pace==null?padPace():K.pace,c=cashPlan(until,o,pace),inB=c.inn.filter(x=>!x.list),inP=c.inn.filter(x=>x.list),tB=sum(inB,x=>x.v),tP=sum(inP,x=>x.v),mx=Math.max(c.start,tB,tP,c.pads.v,c.tOut,c.tExp,1),pool=simPool(o),simV=sum(pool.slice(0,K.sim),bagPrice),fin=c.end+simV,by=o?o.by:plus(until,-BAG_PAY);
-  const det=(items,mv)=>`<div class="kdt">${items.map(x=>`<div><span>${esc(x.lab)}</span>${mv&&x.id?`<button class="chip" onclick="event.stopPropagation();kLater('${x.id}')">${mv}</button>`:''}<b>${eur(x.v)}</b></div>`).join('')}</div>`;
+  const o=cashOrder(),until=kHorizon(),pace=K.pace==null?padPace():K.pace,c=cashPlan(until,o,pace),inB=c.inn.filter(x=>!x.list&&!x.ent),inE=c.inn.filter(x=>x.ent),tE=sum(inE,x=>x.v),inP=c.inn.filter(x=>x.list),tB=sum(inB,x=>x.v),tP=sum(inP,x=>x.v),mx=Math.max(c.start,tB,tE,tP,c.pads.v,c.tOut,c.tExp,1),pool=simPool(o),simV=sum(pool.slice(0,K.sim),bagPrice),fin=c.end+simV,by=o?o.by:plus(until,-BAG_PAY);
+  const act={Compter:id=>`kCount('${id}',true)`,Exclure:id=>`kCount('${id}',false)`},det=(items,mv)=>`<div class="kdt">${items.map(x=>`<div><span>${esc(x.lab)}</span>${mv&&x.id?`<button class="chip" onclick="event.stopPropagation();${act[mv]?act[mv](x.id):`kLater('${x.id}')`}">${mv}</button>`:''}<b>${eur(x.v)}</b></div>`).join('')}</div>`;
   const line=(k,l,v,sg,cl,items,mv)=>`<div class="kln ${items&&items.length?'cl':''}" ${items&&items.length?`onclick="kOpen('${k}')"`:''}><div class="r"><span>${l}${items&&items.length?` <em>${K.open===k?'▴':'▾'}</em>`:''}</span><b class="${cl}">${v?sg:''}${eur(v)}</b></div><div class="bar"><i class="${cl}" style="width:${Math.max(v>0?1.5:0,Math.min(100,v/mx*100))}%"></i></div>${K.open===k&&items&&items.length?det(items,mv):''}</div>`;
   const note=(k,txt,items,mv)=>`<div class="knt" onclick="kOpen('${k}')">${txt} ${K.open===k?'▴':'▾'}</div>${K.open===k?det(items,mv):''}`;
   const sim=by>=kToday()&&pool.length?`<div class="ksim"><div><b>Et si je vends ${K.sim||'…'} sac${K.sim>1?'s':''} ?</b><span>${K.sim?`+${eur(simV)}, les moins chers d’abord`:`avant ${wd(by)}, parmi tes ${pool.length} sacs`}</span></div><button onclick="kSim(-1)" aria-label="Un de moins" ${K.sim?'':'disabled'}>−</button><em>${K.sim}</em><button onclick="kSim(1)" aria-label="Un de plus" ${K.sim<pool.length?'':'disabled'}>+</button></div>`:'',
-    simP=inDays(c.pads.by)>=0&&padStockQty()>0?`<div class="ksim"><div><b>Cadenas par jour</b><span>${c.pads.n?`${c.pads.n} d’ici ${wdS(c.pads.by)} · +${eur(c.pads.v)}`:`à vendre d’ici ${wdS(c.pads.by)}`}</span></div><button onclick="kPace(-1)" aria-label="Un cadenas par jour de moins" ${pace>0?'':'disabled'}>−</button><em>${pace}</em><button onclick="kPace(1)" aria-label="Un cadenas par jour de plus" ${pace<12?'':'disabled'}>+</button></div>`:'';
+    simP=inDays(c.pads.by)>=0&&padStockQty()>0?`<div class="ksim"><div><b>Cadenas par jour</b><span>${c.pads.n?`${c.pads.n} d’ici ${wdS(c.pads.by)} · <i class="nw">+${eur(c.pads.v)}</i>`:`à vendre d’ici ${wdS(c.pads.by)}`}</span></div><button onclick="kPace(-1)" aria-label="Un cadenas par jour de moins" ${pace>0?'':'disabled'}>−</button><em>${pace}</em><button onclick="kPace(1)" aria-label="Un cadenas par jour de plus" ${pace<12?'':'disabled'}>+</button></div>`:'';
   const pct=o?Math.max(0,Math.min(100,fin/o.budget*100)):0;
-  el('kCash').innerHTML=`<div class="ch"><span>01 / ${o?'Argent pour ta commande':'Argent'}</span></div>${kSeg('cash',NO.length?NO.map(x=>[x.pay,wdS(x.pay)]):[['thu','Jeudi '+nextDow(4).getDate()],[15,'15 jours'],[30,'30 jours']])}<div class="kbd">${line('st','Sur le compte',c.start,'','k')}${line('in','Sacs vendus',tB,'+','v',inB)}${line('pi',`${tP?sum(inP,x=>x.n)+' cadenas':'Cadenas'} vendus`,tP,'+','v')}${c.pads.n?line('pf',`${c.pads.n} cadenas à vendre`,c.pads.v,'+','h'):''}${line('out','À payer avant',c.tOut,'−','r',c.out,'Plus tard')}${line('exp','Sorties',c.tExp,'−','r',c.exp)}${c.later.length?note('later',`${eur(c.tLater)} à payer plus tard`,c.later,'Avant'):''}${c.todo.length?note('todo',`+ ${eur(c.tTodo)} à gérer, pas comptés`,c.todo):''}${sim}${simP}</div>${o?`<div class="kgo"><i class="${fin>=o.budget?'v':'b'}" style="width:${pct}%"></i></div>`:''}<div class="cf"><div class="big ${fin<0?'rd':''}">${eur(fin)}${o?`<small> / ${eur(o.budget)}</small>`:''}</div><div class="mono">${o?(fin>=o.budget?'budget couvert':`il manque ${eur(o.budget-fin)}`)+`<br>${K.sim?`avec ${pl(K.sim,'sac')} de plus`:c.pads.n?'sans nouveau sac':'sans nouvelle vente'}`:`ce qu’il te ${fin<0?'manquerait':'resterait'}<br>le ${frDate(until)}`}</div></div>`;
+  el('kCash').innerHTML=`<div class="ch"><span>01 / ${o?'Argent pour ta commande':'Argent'}</span></div>${kSeg('cash',NO.length?NO.map(x=>[x.pay,wdS(x.pay)]):[['thu','Jeudi '+nextDow(4).getDate()],[15,'15 jours'],[30,'30 jours']])}<div class="kbd">${line('st','Sur le compte',c.start,'','k')}${line('in',inB.length?`${pl(inB.length,'sac')} vendu${inB.length>1?'s':''}`:'Sacs vendus',tB,'+','v',inB,'Exclure')}${tE?line('ie','Autres entrées',tE,'+','v',inE,'Exclure'):''}${line('pi',`${tP?sum(inP,x=>x.n)+' cadenas':'Cadenas'} vendus`,tP,'+','v')}${c.pads.n?line('pf',`${c.pads.n} cadenas à vendre`,c.pads.v,'+','h'):''}${line('out','À payer avant',c.tOut,'−','r',c.out,'Plus tard')}${line('exp','Sorties',c.tExp,'−','r',c.exp)}${c.later.length?note('later',`${eur(c.tLater)} à payer plus tard`,c.later,'Avant'):''}${c.todo.length?note('todo',`+ ${eur(c.tTodo)} pas comptés`,c.todo,'Compter'):''}${sim}${simP}</div>${o?`<div class="kgo"><i class="${fin>=o.budget?'v':'b'}" style="width:${pct}%"></i></div>`:''}<div class="cf"><div class="big ${fin<0?'rd':''}">${eur(fin)}${o?`<small> / ${eur(o.budget)}</small>`:''}</div><div class="mono">${o?(fin>=o.budget?'budget couvert':`il manque ${eur(o.budget-fin)}`)+`<br>${K.sim?`avec ${pl(K.sim,'sac')} de plus`:c.pads.n?'sans nouveau sac':'sans nouvelle vente'}`:`ce qu’il te ${fin<0?'manquerait':'resterait'}<br>le ${frDate(until)}`}</div></div>`;
   // sacs
-  const at=b=>b.listed_at||b.created_at;
+  const at=onlineSince;
   const G={listed:S.bags.filter(b=>b.status==='listed').sort((a,b)=>new Date(at(a))-new Date(at(b))),pub:S.bags.filter(b=>b.status==='stock'&&b.received!==false),way:S.bags.filter(b=>b.status==='stock'&&b.received===false),sold:soldWeek()};
   const list=G[K.sales]||[],sw=G.sold.length,maxD=30;
-  const row=b=>{const n=daysSince(at(b)),pr=+(b.status==='sold'?b.sold_price:(b.listed_price||b.target_price))||0,cl=b.status==='sold'?'v':K.sales==='way'?'k':n>=21?'r':n>=14?'o':'v';const w=b.status==='sold'||K.sales==='way'?100:Math.max(4,Math.min(100,n/maxD*100));const tag=b.status==='sold'?(b.payment_received?'payé':'à encaisser'):K.sales==='way'?'en route':b.unavailable?'réparation':n+' j';
+  const row=b=>{const n=daysSince(at(b)),pr=+(b.status==='sold'?b.sold_price:(b.listed_price||b.target_price))||0,cl=b.status==='sold'?'v':K.sales==='way'?'k':n>=21?'r':n>=14?'o':'v';const w=b.status==='sold'||K.sales==='way'?100:Math.max(4,Math.min(100,n/maxD*100));const tag=b.status==='sold'?(b.payment_received?'payé':'à encaisser'):K.sales==='way'?'en route':b.unavailable?'réparation':(b.status==='listed'&&repostOf(b)?'↻ ':'')+n+' j';
     return `<div class="kbg" onclick="openActions('${b.id}')"><div class="r"><span>${esc(bagName(b))}${b.partner?' <em>½</em>':''}</span><em>${tag}</em><b>${pr?eur(pr):'—'}</b></div><div class="bar"><i class="${cl}" style="width:${w}%"></i></div></div>`};
   el('kSales').innerHTML=`<div class="ch"><span>02 / Sacs</span></div>${kSeg('sales',[['listed',`En ligne ${G.listed.length}`],['pub',`À publier ${G.pub.length}`],['way',`En route ${G.way.length}`],['sold',`Vendus ${sw}`]])}<div class="kbd">${list.length?list.slice(0,7).map(row).join(''):'<div class="knt">Aucun sac ici.</div>'}${list.length>7?`<div class="knt" onclick="kGo('stock')">+ ${pl(list.length-7,'autre')} →</div>`:''}</div><div class="cf"><div class="big">${sw}<small> / ${WEEK_GOAL} vendus</small></div><div class="mono">cette semaine<br>${K.sales==='listed'?'rouge = 21 jours ou plus':eur(sum(list,b=>+(b.status==='sold'?b.sold_price:(b.listed_price||b.target_price))||0))+' au total'}</div></div>`;
   // cadenas
@@ -3327,10 +3384,10 @@ async function shipCreate(){const name=prompt('Nom du colis (ex : Commande 2 · 
 /* nouvelle carte sac */
 function ecPill(b){if(!b.easycash_quote||b.status==='sold')return '';const m=b.easycash_quote-(b.buy_price||0);const dep=b.easycash_status==='deposited';const exp=!dep&&b.easycash_until&&b.easycash_until<toISODate(new Date());const bg=dep?'rgba(10,132,255,.13)':exp?'rgba(255,149,0,.13)':'rgba(48,181,103,.13)',fg=dep?'#0a6fd6':exp?'#b86e00':'#1f8a4c';return `<span class="pill" title="Cotation Easy Cash${b.easycash_until?' · jusqu\'au '+frDate(b.easycash_until):''}" style="background:${bg};color:${fg}">EC ${dep?'déposé':'coté'} ${Math.round(b.easycash_quote)} € · ${m>=0?'+':''}${Math.round(m*(b.partner?PARTNER_SHARE:1))}${exp?' · expirée':''}</span>`}
 function bagCardHtml(b){
-  const k=b.status==='sold'?['sold','Vendu']:b.status==='listed'?['onl','En ligne · J'+daysSince(b.listed_at||b.created_at)]:['todo','En stock'];
+  const k=b.status==='sold'?['sold','Vendu']:b.status==='listed'?['onl',(repostOf(b)?'↻ ':'')+'En ligne · J'+onlineDays(b)]:['todo','En stock'];
   const price=b.status==='sold'?b.sold_price:(b.listed_price||b.target_price);const m=price&&b.buy_price?price-b.buy_price:null;
   const num=String(S.bags.indexOf(b)+1).padStart(3,'0');
-  const boxes=b.status==='sold'?[[Math.round(b.sold_price||0),'vendu €'],[b.sold_at?frDate(b.sold_at):'—','le'],[b.payment_received?'oui':'non','payé']]:[[daysSince(b.listed_at||b.created_at),'jours'],[b.buy_price&&price?Math.round((price-b.buy_price)/b.buy_price*100)+'%':'—','marge'],[esc(b.condition||'—'),'état']];
+  const boxes=b.status==='sold'?[[Math.round(b.sold_price||0),'vendu €'],[b.sold_at?frDate(b.sold_at):'—','le'],[b.payment_received?'oui':'non','payé']]:[[onlineDays(b),'jours'],[b.buy_price&&price?Math.round((price-b.buy_price)/b.buy_price*100)+'%':'—','marge'],[esc(b.condition||'—'),'état']];
   return `<div class="bagc glass ${b.status==='sold'?'sold':''}" onclick="openActions('${b.id}')"><div class="bt"><span class="st ${k[0]}">${k[1]}</span>${b.listing_desc?`<button class="desc-badge" onclick="event.stopPropagation();showDesc('${b.id}')">Desc ✓</button>`:`<span>N° ${num}</span>`}</div><div class="bn">${esc(b.model)}</div><div class="bv">${esc([b.brand,b.variant].filter(Boolean).join(' · '))}</div>${(b.partner||b.received===false||b.order_ref||b.unavailable||(b.easycash_quote&&b.status!=='sold'))?`<div class="tags">${b.unavailable?`<span class="pill" style="background:rgba(255,59,48,.13);color:#c4271d">🔧 ${esc(b.unavailable_reason||'Indisponible')}</span>`:''}${b.received===false?'<span class="pill wait">En transit</span>':''}${b.partner?'<span class="pill pt">Partenaire</span>':''}${ecPill(b)}${b.order_ref?`<span class="pill">${esc(b.order_ref)}</span>`:''}</div>`:''}<div class="bs">${boxes.map(([v,l])=>`<span><b>${v}</b>${l}</span>`).join('')}</div><div class="bf"><span>${b.buy_price?Math.round(b.buy_price)+' → ':''}<b>${price?Math.round(price)+' €':'—'}</b></span><span class="gr">${m!==null?(m>=0?'+':'')+Math.round(m):''}</span></div></div>`;
 }
 
@@ -3413,10 +3470,10 @@ function applySettings(st){st=st||{};S.settings=st;
   if(st.partner_share!=null&&!isNaN(+st.partner_share))PARTNER_SHARE=Math.min(100,Math.max(0,+st.partner_share))/100;}
 el('btnSettings').onclick=()=>{el('moreMenu')?.classList.remove('open');el('setPadGoal').value=PAD_DAY_GOAL;el('setPadPace').value=padPace();el('setWeekGoal').value=WEEK_GOAL;el('setPadFloor').value=PAD_FLOOR;el('setPartner').value=Math.round(PARTNER_SHARE*100);openModal('modalSettings')};
 el('settingsSave').onclick=async()=>{
-  const pcv=parseInt(el('setPadPace').value),st={...(S.settings||{}),pad_pace:isNaN(pcv)?padPace():Math.max(0,pcv),pad_day_goal:parseInt(el('setPadGoal').value)||PAD_DAY_GOAL,week_goal:parseInt(el('setWeekGoal').value)||WEEK_GOAL,pad_floor:parseFloat(el('setPadFloor').value)||PAD_FLOOR,partner_share:parseFloat(el('setPartner').value)};
-  const {error}=await sb.from('user_prefs').upsert({user_id:S.user.id,settings:st,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+  const pcv=parseInt(el('setPadPace').value),st={pad_pace:isNaN(pcv)?padPace():Math.max(0,pcv),pad_day_goal:parseInt(el('setPadGoal').value)||PAD_DAY_GOAL,week_goal:parseInt(el('setWeekGoal').value)||WEEK_GOAL,pad_floor:parseFloat(el('setPadFloor').value)||PAD_FLOOR,partner_share:parseFloat(el('setPartner').value)};
+  const error=await saveSettings(st);
   if(error){toast('Erreur: '+error.message);return}
-  applySettings(st);K.pace=null;closeModal('modalSettings');renderAll();toast('Réglages enregistrés');
+  applySettings(S.settings);K.pace=null;closeModal('modalSettings');renderAll();toast('Réglages enregistrés');
 };
 function renderAll(){renderStock();renderTreso();renderObj();renderCal();renderTasks();renderPadlocks();renderFlux();renderStats();populateGenStock();populateTaskBags();populateDatalists();updateFreezeBtn();initCalculs();if(S.genTemplate)el('genTemplate').value=S.genTemplate;renderGlass()}
 window.addEventListener('resize',renderTrendChart);
@@ -3611,10 +3668,9 @@ function renderEcomConn(){
 }
 async function ecoSaveSettings(){
   const eco={partner_name:el('esPartnerName').value.trim()||'Associé',partner_share:Math.min(100,Math.max(0,parseFloat(el('esPartnerShare').value)||0)),fee_pct:parseFloat(el('esFeePct').value)||0,fee_fixed:parseFloat(el('esFeeFixed').value)||0,payouts_to:el('esPayouts').value,cogs_paid_by:el('esCogs').value,meta_paid_by:el('esMeta').value,google_paid_by:el('esGoogle').value};
-  const st={...(S.settings||{}),ecom:eco};
-  const {error}=await sb.from('user_prefs').upsert({user_id:S.user.id,settings:st,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+  const error=await saveSettings({ecom:eco});
   if(error){toast('Erreur : '+error.message);return}
-  applySettings(st);ecoRenderAll();toast('Réglages ecom enregistrés');
+  applySettings(S.settings);ecoRenderAll();toast('Réglages ecom enregistrés');
 }
 
 /* --- GLOBAL --- */
