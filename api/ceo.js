@@ -44,6 +44,18 @@ function sb(token) {
 const today = () => new Date().toISOString().slice(0, 10);
 const safe = async (p, fallback) => { try { return await p; } catch { return fallback; } };
 
+// Tâches ecom partagées avec l'associé (Ecom > Tâches) : même table, description « ecom:{…} »
+const isDuo = t => String(t.description || '').startsWith('ecom:');
+function duoTasks(tasks) {
+  const min = { ali: 0, associe: 0 }, a_faire = [];
+  tasks.filter(isDuo).forEach(t => {
+    let m; try { m = JSON.parse(t.description.slice(5)); } catch { return; }
+    const pour = m.who === 'associe' ? 'associe' : 'ali'; min[pour] += +m.min || 0;
+    if (!t.is_done) a_faire.push({ titre: t.title, pour, minutes: +m.min || 0, date: m.due || null });
+  });
+  return min.ali + min.associe ? { a_faire, minutes_totales_tout_compris: min } : undefined;
+}
+
 async function loadContext(q, uid) {
   const since = new Date(Date.now() - 35 * 86400000).toISOString().slice(0, 10);
   const [bags, tx, bal, lots, sales, tasks, objs, ships, rules, journal, notes] = await Promise.all([
@@ -52,7 +64,7 @@ async function loadContext(q, uid) {
     safe(q(`/rest/v1/account_balance?select=balance&user_id=eq.${uid}`), []),
     safe(q('/rest/v1/padlock_lots?select=id,name,initial_qty,current_qty,buy_price_total,target_total,received'), []),
     safe(q(`/rest/v1/padlock_sales?select=lot_id,sale_price,sale_date,payment_received&sale_date=gte.${since}&order=sale_date.desc`), []),
-    safe(q('/rest/v1/tasks?select=id,title,due_date,is_done,category,subtasks&order=due_date.desc&limit=60'), []),
+    safe(q('/rest/v1/tasks?select=id,title,due_date,is_done,category,subtasks,description&order=due_date.desc&limit=400'), []),
     safe(q('/rest/v1/objectives?select=month_index,sorties,revenu,autre_revenu,formation,charges,starting_balance&scenario=eq.main&order=month_index'), []),
     safe(q('/rest/v1/shipments?select=id,name,tracking,bags,steps&order=created_at.desc&limit=10'), []),
     safe(q('/rest/v1/ceo_rules?select=id,rule&order=created_at'), null),
@@ -74,7 +86,8 @@ async function loadContext(q, uid) {
       sorties_perso_mensuelles: tx.filter(t => t.type === 'personal_expense')
     },
     cadenas: { lots, ventes_par_jour_35j: padByDay, ventes_non_encaissees: sales.filter(s => !s.payment_received).length },
-    taches: tasks,
+    taches: tasks.filter(t => !isDuo(t)).slice(0, 60).map(({ description, ...t }) => t),
+    taches_ecom_a_deux: duoTasks(tasks),
     objectifs_mensuels_mai2026_index0: objs,
     colis: ships,
     _rules: rules,
@@ -303,6 +316,7 @@ Comment travailler :
 - Pour une description d'annonce (photos fournies) : titre Vinted, description sobre (état, défauts visibles en photo, dimensions, phrase d'authenticité), prix affiché / visé / minimum, puis une version Vestiaire courte. N'invente aucun défaut ni code date que tu ne vois pas.
 - Pour les calculs (tréso de jeudi, commandes, marges), donne des chiffres précis et ronds.
 - Ce qui demande le navigateur d'Ali (Aucnet, suivi DHL, recherches Vestiaire) : mets-le en file avec queue_agent_job et dis-le.
+- taches_ecom_a_deux : tâches de la boutique partagées avec l'associé d'Ali, 50/50 en temps. Celles « pour : associe » ne sont pas à faire par Ali. Tu ne peux ni les ajouter ni les cocher : ça se fait dans Ecom > Tâches.
 - Tu ne supprimes jamais de sac ni de tâche. Tu ne parles jamais d'enchère placée.
 
 Base de connaissances (notes tenues à jour par Ali et Claude ; les données Kōdo en direct priment si elles diffèrent) :
@@ -336,6 +350,7 @@ async function callClaude(body) {
 
 module.exports = handler;
 module.exports.bizStats = bizStats;
+module.exports.duoTasks = duoTasks;
 async function handler(req, res) {
   if (req.method !== 'POST') { res.status(405).json({ error: 'POST uniquement' }); return; }
   if (!process.env.ANTHROPIC_API_KEY) { res.status(500).json({ error: "ANTHROPIC_API_KEY manquante dans Vercel" }); return; }

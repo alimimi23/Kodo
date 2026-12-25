@@ -1,30 +1,15 @@
 // Kōdo · Split — la page de l'associé (split.html).
 // Avec le lien créé dans Kōdo (Ecom > Split > Inviter), il voit les dépenses communes et ajoute les siennes. Rien d'autre de Kōdo n'est accessible.
 // Le jeton du lien est dans user_prefs.settings.ecom.split_token : l'effacer coupe l'accès.
-import crypto from 'node:crypto';
-import { json, checkEnv, logState, OWNER, SB_URL } from './_lib/ecom.mjs';
+import { json, checkEnv, logState, OWNER } from './_lib/ecom.mjs';
+import { db, ecoSettings, isPartner, isUuid, isDay, today, clean, names, partnerName } from './_lib/duo.mjs';
 
 const CATS = { pub: 'Pub', fournisseur: 'Fournisseur', abonnement: 'Shopify et applis', contenu: 'Contenu', autre: 'Autre' };
 const MAX_AMOUNT = 20000, MAX_PER_DAY = 80;
 
-async function db(path, { method = 'GET', body } = {}) {
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const r = await fetch(`${SB_URL}/rest/v1/${path}`, {
-    method,
-    headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', Prefer: method === 'GET' ? '' : 'return=minimal' },
-    body: body ? JSON.stringify(body) : undefined
-  });
-  if (!r.ok) throw new Error(`base ${r.status}`);
-  const t = await r.text();
-  return t ? JSON.parse(t) : null;
-}
-
-const same = (a, b) => { const h = s => crypto.createHash('sha256').update(String(s)).digest(); return crypto.timingSafeEqual(h(a), h(b)); };
 const n = v => +v || 0, cents = v => Math.round(n(v) * 100) / 100;
 const euro = v => n(v).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
-const isUuid = s => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(s || ''));
-const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
-const day = s => { const d = String(s || ''); return /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(new Date(d)) && d >= '2025-01-01' && d <= today() ? d : today(); };
+const day = d => isDay(d) && d >= '2025-01-01' && d <= today() ? d : today();
 
 // Ventes encaissées, frais de paiement déduits : même calcul que Kōdo, seulement si Ali a choisi de les compter
 async function sales(eco, own) {
@@ -41,19 +26,17 @@ async function state(eco, own) {
     db(`ecom_settlements?user_id=eq.${own}&select=id,date,amount,from_who,created_at&order=date.desc,created_at.desc&limit=1000`),
     sales(eco, own)
   ]);
-  return { owner: eco.my_name || 'Ali', partner: eco.partner_name || 'Associé', share: eco.partner_share == null ? 50 : n(eco.partner_share), expenses, settlements, sales: s };
+  return { ...names(eco), share: eco.partner_share == null ? 50 : n(eco.partner_share), expenses, settlements, sales: s };
 }
 
 export async function POST(request) {
   const miss = checkEnv(['SUPABASE_SERVICE_ROLE_KEY', 'KODO_OWNER_ID']);
   if (miss) return json({ error: 'Le split est indisponible pour le moment.' }, 500);
   try {
-    const own = OWNER();
-    const [prefs] = await db(`user_prefs?user_id=eq.${own}&select=settings`);
-    const eco = (prefs && prefs.settings && prefs.settings.ecom) || {}, key = String(eco.split_token || '');
-    if (key.length < 32 || !same(request.headers.get('x-split-token') || '', key)) return json({ error: 'Ce lien ne marche plus.' }, 401);
+    const own = OWNER(), eco = await ecoSettings();
+    if (!isPartner(request, eco)) return json({ error: 'Ce lien ne marche plus.' }, 401);
 
-    const b = await request.json().catch(() => ({})), who = !eco.partner_name || eco.partner_name === 'Associé' ? 'Ton associé' : eco.partner_name;
+    const b = await request.json().catch(() => ({})), who = partnerName(eco);
     if (b.action === 'add' || b.action === 'repay') {
       const amount = cents(b.amount);
       if (!(amount > 0) || amount > MAX_AMOUNT) return json({ error: 'Montant invalide.' }, 400);
@@ -62,7 +45,7 @@ export async function POST(request) {
       if (recent.length >= MAX_PER_DAY) return json({ error: 'Trop de dépenses ajoutées aujourd’hui.' }, 429);
       if (b.action === 'add') {
         const category = Object.hasOwn(CATS, b.category) ? b.category : 'autre';
-        const label = String(b.label || '').replace(/\s+/g, ' ').trim().slice(0, 80) || CATS[category];
+        const label = clean(b.label, 80) || CATS[category];
         await db('ecom_expenses', { method: 'POST', body: { user_id: own, date: day(b.date), label, category, amount, paid_by: 'associe' } });
         await logState('split', true, `${who} a ajouté « ${label} » : ${euro(amount)}`);
       } else {
