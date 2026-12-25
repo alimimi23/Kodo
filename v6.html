@@ -2712,12 +2712,14 @@ document.querySelectorAll('.overlay').forEach(o=>o.onclick=e=>{if(e.target===o)o
 const RM=matchMedia('(prefers-reduced-motion:reduce)'),SMALL=matchMedia('(max-width:900px)'),noMove=()=>RM.matches||document.hidden;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ic=(n,c)=>`<svg aria-hidden="true"${c?` class="${c}"`:''}><use href="#i-${n}"/></svg>`;
 /* ressort : anime des nombres vers leur cible. Si la cible change en route, le mouvement continue sans à-coup */
-const SPR={};let spRaf=0,spLast=0;
+const SPR={};let spRaf=0,spLast=0,spWd=0;
 function spring(id,to,draw,o={}){const T=[].concat(to),s=SPR[id]||(SPR[id]={});s.draw=draw;s.t=T;s.k=o.k||120;s.c=o.c||16;s.el=o.el;
   if(!s.x||s.x.length!==T.length||noMove()){s.x=o.from!=null&&!noMove()?[].concat(o.from):T.slice();s.v=T.map(()=>0)}
-  draw(s.x);if(s.x.some((x,i)=>x!==T[i])){s.on=true;if(!spRaf){spLast=performance.now();spRaf=requestAnimationFrame(spTick)}}}
-function spTick(now){const dt=Math.min(.033,Math.max(.001,(now-spLast)/1000));spLast=now;let any=false;
-  for(const s of Object.values(SPR)){if(!s.on)continue;for(let n=0;n<3;n++)for(let i=0;i<s.x.length;i++){s.v[i]+=((s.t[i]-s.x[i])*s.k-s.v[i]*s.c)*dt/3;s.x[i]+=s.v[i]*dt/3}
+  draw(s.x);if(s.x.some((x,i)=>x!==T[i])){s.on=true;if(!spRaf){spLast=performance.now();spRaf=requestAnimationFrame(spTick);spGuard()}}}
+/* si le navigateur met la page en veille en plein mouvement, on va droit au chiffre final */
+function spGuard(){clearTimeout(spWd);spWd=setTimeout(()=>{if(!spRaf)return;if(performance.now()-spLast<600){spGuard();return}cancelAnimationFrame(spRaf);spRaf=0;for(const s of Object.values(SPR))if(s.on){s.x=s.t.slice();s.v=s.v.map(()=>0);s.on=false;try{s.draw(s.x)}catch(_){}}},700)}
+function spTick(now){const dt=Math.min(.25,Math.max(.001,(now-spLast)/1000)),m=Math.ceil(dt/.011),h=dt/m;spLast=now;let any=false;
+  for(const s of Object.values(SPR)){if(!s.on)continue;for(let n=0;n<m;n++)for(let i=0;i<s.x.length;i++){s.v[i]+=((s.t[i]-s.x[i])*s.k-s.v[i]*s.c)*h;s.x[i]+=s.v[i]*h}
     const e=Math.max(1,...s.t.map(Math.abs))*5e-4;if(s.x.every((x,i)=>Math.abs(s.t[i]-x)<e&&Math.abs(s.v[i])<e*12)){s.x=s.t.slice();s.v=s.v.map(()=>0);s.on=false}else any=true;
     try{s.draw(s.x)}catch(err){s.on=false;console.error(err)}}
   spRaf=any?requestAnimationFrame(spTick):0}
@@ -3454,8 +3456,8 @@ function renderEcom(){
   const n=s.orders,per=n?s.ads/n:0,gain=n?(s.rev-s.cogs-s.fees-s.exp)/n:0,mark=n?Math.max(0,Math.round(gain)):null,top=Math.max(10,per*1.15,(mark||0)*1.7),step=niceStep(top/5),bad=n&&per>gain;
   gauge('ecoDial',{v:per,step,max:Math.ceil(top/step)*step,mark,markT:'marge',sub:'de pub par commande',cls:n?(bad?'no':'ok'):'',label:n?`${eur(per)} de pub par commande, pour ${eur(gain)} de marge`:'Aucune commande sur la période'});
   const pill=el('ecoSt');pill.className='dst'+(n&&!bad?' v':bad?' r':'');pill.innerHTML=`<i></i><span>${!n?(s.ads?`${eur(s.ads)} de pub, aucune commande`:'Aucune commande'):bad?`Chaque commande te coûte ${eur(per-gain)}`:`Chaque commande laisse ${eur(gain-per)}`}</span>`;
-  const mx=Math.max(1,s.rev,s.cogs,s.fees,s.ads,s.exp),line=(k,l,v,sg,cl)=>`<div class="kln"><div class="r"><span>${l}</span><b class="${cl}">${v?sg:''}${euc(v)}</b></div><div class="bar"><i class="${cl}" data-m="ew-${k}" style="width:${Math.max(v>0?1.5:0,v/mx*100)}%"></i></div></div>`;
-  morph(el('ecoWaterfall'),line('ca','Chiffre d’affaires',s.rev,'','v')+line('co','Produits et envoi',s.cogs,'−','r')+line('fe',`Frais de paiement (${String(st.fee_pct).replace('.',',')} % + ${euc(st.fee_fixed)})`,s.fees,'−','r')+(s.meta?line('me','Meta Ads',s.meta,'−','r'):'')+(s.google?line('go','Google Ads',s.google,'−','r'):'')+(s.other_ads||!(s.meta||s.google)?line('ot',s.meta||s.google?'Autres pubs':'Pub',s.other_ads,'−','r'):'')+(s.exp?line('ex','Autres dépenses',s.exp,'−','r'):'')+`<div class="etot"><span>Bénéfice net</span><b class="${s.profit>=0?'v':'r'}">${euc(s.profit)}</b></div>`);
+  const mx=Math.max(1,s.rev,s.cogs,s.fees,s.ads,s.exp),line=(k,l,v,sg,cl,tip)=>`<div class="kln"${tip?` data-tip="${tip}"`:''}><div class="r"><span>${l}</span><b class="${cl}">${v?sg:''}${euc(v)}</b></div><div class="bar"><i class="${cl}" data-m="ew-${k}" style="width:${Math.max(v>0?1.5:0,v/mx*100)}%"></i></div></div>`;
+  morph(el('ecoWaterfall'),line('ca','Chiffre d’affaires',s.rev,'','v')+line('co','Produits et envoi',s.cogs,'−','r')+line('fe','Frais de paiement',s.fees,'−','r',`${String(st.fee_pct).replace('.',',')} % + ${euc(st.fee_fixed)} par commande`)+(s.meta?line('me','Meta Ads',s.meta,'−','r'):'')+(s.google?line('go','Google Ads',s.google,'−','r'):'')+(s.other_ads||!(s.meta||s.google)?line('ot',s.meta||s.google?'Autres pubs':'Pub',s.other_ads,'−','r'):'')+(s.exp?line('ex','Autres dépenses',s.exp,'−','r'):'')+`<div class="etot"><span>Bénéfice net</span><b class="${s.profit>=0?'v':'r'}">${euc(s.profit)}</b></div>`);
   const tile=(l,v,sub,tip,cl)=>`<div class="ksim"${tip?` data-tip="${esc(tip)}"`:''}><span>${l}</span><b class="${cl||''}">${v}</b><small>${sub}</small></div>`;
   el('ecoKpis').innerHTML=tile('Commandes',n,n?`panier ${eur(s.aov)}`:'sur la période')+tile('Marge',s.rev?`${Math.round(s.margin).toLocaleString('fr-FR').replace('-','−')} %`:'—','du CA','',s.profit<0?'r':'')+tile('Ta part',eur(s.mine),`${100-st.partner_share} % du bénéfice`,`${W.S} : ${eur(s.partner)}`,s.mine<0?'r':'')+tile('ROAS',s.roas?s.roas.toFixed(2).replace('.',','):'—',`${eur(s.ads)} de pub`,`${eur(s.ads)} de pub|Meta ${eur(s.meta)}|Google ${eur(s.google)}|saisie à la main ${eur(s.other_ads)}`);
   const cw=el('ecoCostWarn'),noCost=E.products.filter(p=>p.active!==false&&!(+p.unit_cost));
