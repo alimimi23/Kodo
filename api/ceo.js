@@ -227,7 +227,7 @@ const ANALYSE_GUIDE = `MODE ANALYSE (lecture seule) : tu n'as aucun outil et tu 
 - Une vente payment_received = false n'est pas encore encaissée. N'en fais pas un problème et ne parle jamais de retard.
 - Argent à encaisser : reprends argent_a_encaisser_eur (les mêmes totaux que la page de Kōdo), n'additionne pas les ventes toi-même.
 - Ne cite et ne compte jamais deux fois le même sac : objectifs_7_jours reprend des sacs déjà listés ailleurs.
-- Cadenas : prends les ventes et la durée du stock sur la même période.
+- Cadenas : prends les ventes et la durée du stock sur la même période. Ils comptent dans l'argent des commandes : cite cadenas_prevus à côté des sacs quand tu parles d'une commande à payer.
 - Appuie-toi d'abord sur le plan et les commandes en cours : prochaine commande, sacs à vendre avant la date limite, bénéfice par commande.
 - Si une donnée manque ou si l'échantillon est trop petit (moins de 3 ventes d'un modèle), dis-le au lieu de conclure.
 - Pas de crédit ni d'achat à intérêts. Pas de tableau, pas de titre avec #.`;
