@@ -50,7 +50,7 @@ async function loadContext(q, uid) {
     safe(q('/rest/v1/bags?select=id,brand,model,variant,condition,status,buy_price,target_price,listed_price,listed_platform,listed_at,sold_price,sold_at,payment_received,supplier,serial_number,created_at,order_ref,received,partner,unavailable,unavailable_reason&order=created_at.desc&limit=200'), []),
     safe(q('/rest/v1/transactions?select=id,type,description,amount,date,is_paid,installments,category&order=created_at.desc&limit=200'), []),
     safe(q(`/rest/v1/account_balance?select=balance&user_id=eq.${uid}`), []),
-    safe(q('/rest/v1/padlock_lots?select=id,name,initial_qty,current_qty,buy_price_total,target_total'), []),
+    safe(q('/rest/v1/padlock_lots?select=id,name,initial_qty,current_qty,buy_price_total,target_total,received'), []),
     safe(q(`/rest/v1/padlock_sales?select=lot_id,sale_price,sale_date,payment_received&sale_date=gte.${since}&order=sale_date.desc`), []),
     safe(q('/rest/v1/tasks?select=id,title,due_date,is_done,category,subtasks&order=due_date.desc&limit=60'), []),
     safe(q('/rest/v1/objectives?select=month_index,sorties,revenu,autre_revenu,formation,charges,starting_balance&scenario=eq.main&order=month_index'), []),
@@ -225,6 +225,9 @@ const ANALYSE_GUIDE = `MODE ANALYSE (lecture seule) : tu n'as aucun outil et tu 
 - Commence par la conclusion en une phrase, puis 3 à 5 points numérotés, chacun avec un chiffre tiré des données et une action précise.
 - Bénéfice d'un sac = prix de vente − buy_price ; la part d'Ali est la moitié si partner = true (par_famille donne le bénéfice entier du sac). Un sac received = false est encore en route : ne le compte pas comme disponible.
 - Une vente payment_received = false n'est pas encore encaissée. N'en fais pas un problème et ne parle jamais de retard.
+- Argent à encaisser : reprends argent_a_encaisser_eur (les mêmes totaux que la page de Kōdo), n'additionne pas les ventes toi-même.
+- Ne cite et ne compte jamais deux fois le même sac : objectifs_7_jours reprend des sacs déjà listés ailleurs.
+- Cadenas : prends les ventes et la durée du stock sur la même période.
 - Appuie-toi d'abord sur le plan et les commandes en cours : prochaine commande, sacs à vendre avant la date limite, bénéfice par commande.
 - Si une donnée manque ou si l'échantillon est trop petit (moins de 3 ventes d'un modèle), dis-le au lieu de conclure.
 - Pas de crédit ni d'achat à intérêts. Pas de tableau, pas de titre avec #.`;
@@ -256,19 +259,22 @@ function bizStats(ctx) {
   });
   const c = ctx.cadenas || {}, jours = c.ventes_par_jour_35j || {};
   const sur = n => Object.entries(jours).filter(([d]) => { const a = age(d); return a !== null && a >= 0 && a < n; }).reduce((t, [, v]) => t + v, 0);
-  const stockCad = (c.lots || []).reduce((t, l) => t + (l.current_qty || 0), 0);
+  const qte = l => l.reduce((t, x) => t + (x.current_qty || 0), 0), stockCad = qte(c.lots || []);
+  const periode = n => { const v = sur(n); return { periode: `${n} derniers jours`, vendus: v, le_stock_tient_jours: v ? r(stockCad / (v / n)) : null }; };
+  // Moins de 3 ventes : le chiffre porte lui-même la réserve
+  const peu = (v, a) => v === null || a.length >= 3 ? v : `${v} (${a.length} vente${a.length > 1 ? 's' : ''} seulement)`;
   const attente = sacs.filter(b => b.status === 'sold' && !b.payment_received);
-  const ligne = b => ({ sac: nom(b), prix: num(b.sold_price), jours_depuis_vente: age(b.sold_at), partenaire: !!b.partner });
+  const ligne = b => ({ sac: nom(b), prix: num(b.sold_price), part_d_ali: r(b.partner ? (num(b.sold_price) - num(b.buy_price)) * 0.5 : num(b.sold_price)), jours_depuis_vente: age(b.sold_at), partenaire: !!b.partner });
   const a = ctx.argent || {}, somme = l => r((l || []).filter(t => !t.is_paid).reduce((t, x) => t + num(x.amount), 0));
   return {
-    par_famille: Object.entries(M).map(([f, m]) => ({ famille: f, vendus: m.benef.length, benef_moyen_par_sac_eur: avg(m.benef), marge_mediane_pct_du_cout: med(m.pct), jours_moyens_en_ligne: avg(m.jours), ventes_avec_delai_connu: m.jours.length, en_ligne: m.en_ligne, a_publier: m.a_publier, en_route: m.en_route, reparation: m.reparation, argent_bloque_eur: r(m.argent_bloque) })).sort((x, y) => y.vendus - x.vendus),
+    par_famille: Object.entries(M).map(([f, m]) => ({ famille: f, vendus: m.benef.length, benef_moyen_par_sac_eur: peu(avg(m.benef), m.benef), marge_mediane_pct_du_cout: peu(med(m.pct), m.pct), jours_moyens_en_ligne: peu(avg(m.jours), m.jours), en_ligne: m.en_ligne, a_publier: m.a_publier, en_route: m.en_route, reparation: m.reparation, argent_bloque_eur: r(m.argent_bloque) })).sort((x, y) => y.vendus - x.vendus),
     benef_sacs_deja_vendus_par_mois_d_achat_eur: Object.fromEntries(Object.entries(achat).sort().map(([k, v]) => [k, r(v)])),
     benef_sacs_par_mois_de_vente_eur: Object.fromEntries(Object.entries(mois).sort().map(([k, v]) => [k, r(v)])),
     sacs_en_ligne: sacs.filter(b => b.status === 'listed' && !b.unavailable).map(b => ({ sac: nom(b), jours: age(b.listed_at || b.created_at), prix: num(b.listed_price), cout: num(b.buy_price), partenaire: !!b.partner })).sort((x, y) => y.jours - x.jours),
     sacs_chez_ali_pas_en_ligne: sacs.filter(b => b.status === 'stock' && b.received !== false).map(b => ({ sac: nom(b), jours: age(b.created_at), cible: num(b.target_price), reparation: b.unavailable ? (b.unavailable_reason || true) : false })),
     ventes_sacs_a_gerer: attente.filter(b => age(b.sold_at) > 10).map(ligne),
     ventes_sacs_a_encaisser: attente.filter(b => age(b.sold_at) <= 10).map(ligne),
-    cadenas: { vendus_7j: sur(7), vendus_14j: sur(14), vendus_30j: sur(30), stock: stockCad, jours_de_stock_au_rythme_14j: sur(14) ? r(stockCad / (sur(14) / 14)) : null },
+    cadenas: { stock: stockCad, dont_en_route: qte((c.lots || []).filter(l => l.received === false)), rythme: [7, 14, 30].map(periode) },
     argent: { compte: num(ctx.compte_bancaire), a_payer: somme(a.stock_a_payer), sorties_prevues: somme(a.sorties), sorties_perso: somme(a.sorties_perso_mensuelles), autres_entrees_attendues: somme(a.entrees_a_recevoir), objets_mesh_a_vendre: somme(a.mesh) }
   };
 }
@@ -290,7 +296,7 @@ ${(ctx._notes || []).map(n => `### ${n.title} (maj ${String(n.updated_at || '').
 
 Quand Ali prend une décision durable (nouveau max, nouveau plan, prix de revente constaté), mets à jour la note concernée avec save_note.
 
-${brief ? `Plan et commandes en cours, calculés par Kōdo à l'instant (${ctx.date}). Ils priment sur les notes ci-dessus, dont certaines sont anciennes : en cas de contradiction (plan, max d'enchère, prix, projets), suis ceci.
+${brief ? `Plan et commandes en cours, calculés par Kōdo à l'instant (${ctx.date}). Ils priment sur les notes ci-dessus, dont certaines sont anciennes : en cas de contradiction (plan, max d'enchère, prix, projets), suis ceci. Ils priment aussi sur les chiffres de tes réponses précédentes, qui datent.
 ${brief}
 
 ` : ''}Vocabulaire : ne dis jamais qu'une vente est « en retard ». Une vente non encaissée est « à encaisser » ; au-delà de 10 jours, elle est « à gérer » par Ali, sans alerte.
