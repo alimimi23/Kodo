@@ -3002,7 +3002,12 @@ window.jvWeekTasks=async btn=>{btn.disabled=true;const have=new Set(S.tasks.filt
 function kBrain(){const T=saleTarget(),F=nextOrders()[0],f=F&&fund(F),fr=friend(),R=n=>Math.round(n),C=f?f.c:cashPlan(kHorizon()),all=C.tIn+C.after,padW=sum(padlockSalesPending(),padSaleMine),othW=sum([...C.inn,...C.late].filter(x=>x.ent&&!x.bag),x=>x.v);return {
   objectif_ventes:T?{sacs_a_vendre:T.bags,deja_vendus:soldFor(T),limite:T.by,pour_la_commande_du:T.pay}:null,
   prochaine_commande:F?{paiement:F.pay,budget_eur:F.budget,argent_dispo_ce_jour_la_eur:R(f.dispo),dont_cadenas_a_vendre_d_ici_la_eur:R(f.c.pads.v),manque_eur:R(f.miss),sacs_a_vendre_pour_couvrir_le_manque:f.miss>0?(f.n<=f.max?f.n:null):0,sacs_dispo_pour_ca:f.max}:null,
-  simulations:nextOrders().slice(0,3).map(o=>{const x=fund(o);let s=x.dispo;return {commande_du:o.pay,budget_eur:o.budget,dispo_eur:R(s),dispo_si_n_sacs_vendus_en_plus:Object.fromEntries(simPool(o).slice(0,8).map((b,i)=>[i+1,R(s+=bagPrice(b))]))}}),
+  // tout ce que l'assistant aurait à additionner est calculé ici : il lit, il ne calcule pas
+  simulations:nextOrders().slice(0,3).map(o=>{const x=fund(o),t=v=>`${R(v)} € dispo, ${v>=o.budget?R(v-o.budget)+' € de marge':'il manque '+R(o.budget-v)+' €'}`;let s=x.dispo;return {commande_du:o.pay,budget_eur:o.budget,sans_rien_changer:t(s),si_n_sacs_vendus_en_plus:Object.fromEntries(simPool(o).slice(0,8).map((b,i)=>[i+1,t(s+=bagPrice(b))])),si_n_cadenas_par_jour:Object.fromEntries([0,1,2,3,4,5,6,8].map(n=>[n,t(cashPlan(isoD(o.pay),o,n).end)]))}}),
+  benefice_par_mois_d_achat_eur:Object.fromEntries([...new Set(orderGroups().map(g=>g.m))].sort().slice(-4).map(m=>{const G=orderGroups().filter(g=>g.m===m),x=EXTRA_BENEF[m]||0;return [m,{deja_gagne:R(sum(G,g=>g.won)+x),...(x?{dont_hors_kodo:x}:{}),a_venir:R(sum(G,g=>g.todo)),achats:R(sum(G,g=>g.cost))}]})),
+  benefice_des_ventes_faites_ce_mois_ci_eur:R(monthBenef()),
+  a_payer_eur:Object.fromEntries([['total',R(sum(payGroups(),g=>g[1]))],...payGroups().map(g=>[g[0],R(g[1])])]),
+  aujourd_hui:{cadenas_vendus:padSoldOn(kToday()),cadenas_en_stock:padStockQty(),sacs_vendus_cette_semaine:soldWeek().length,taches_a_faire:S.tasks.filter(x=>!x.is_done&&x.due_date&&x.due_date.slice(0,10)===kToday()).map(x=>x.title)},
   argent_a_encaisser_eur:{total:R(all),compose_de:{sacs:R(all-padW-othW),cadenas:R(padW),autres:R(othW)},rentre_avant_la_prochaine_commande:R(C.tIn),arrive_apres:R(C.after)},
   lignes_ajoutees_a_la_main:[...C.inn,...C.late].filter(x=>x.ent).map(x=>`${x.lab} : ${R(x.v)} €`),
   pas_compte_dans_l_argent_dispo:C.todo.map(x=>`${x.lab} : ${R(x.v)} €`),
@@ -3155,10 +3160,12 @@ function vStart(){vHush();if(!SR){jvState('');jvHint('La dictée ne marche pas d
   if(TOUCH.matches&&TTS&&!V.unl){V.unl=1;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(_){}}
   V.live=true;V.quiet=0;vListen()}
 function vListen(){if(!V.on||!V.live)return;jvHint('');jvState('listen');V.txt='';if(V.run){V.again=true;return}V.rec=V.rec||vRec();try{V.rec.start();V.run=true}catch(_){}
+  // toute première fois : le navigateur demande l'autorisation, on prévient
+  if(!V.ok&&navigator.permissions)navigator.permissions.query({name:'microphone'}).then(p=>{if(p.state==='prompt'&&V.st==='listen'&&!V.txt)jvHint('Autorise le micro quand le navigateur le demande.')}).catch(()=>{});
   // un micro qui a déjà marché puis ne répond plus : on le dit au lieu de faire semblant d'écouter
   clearTimeout(V.dog);if(V.ok)V.dog=setTimeout(()=>{if(V.st==='listen')vPause('Le micro ne répond plus. Appuie sur le rond.')},TOUCH.matches?22000:40000)}
 function vRec(){const r=new SR();r.lang='fr-FR';r.interimResults=true;r.continuous=!TOUCH.matches&&!!window.chrome;
-  r.onaudiostart=()=>vMeter(true);
+  r.onaudiostart=()=>{if(V.st==='listen')jvHint('');vMeter(true)};
   r.onresult=e=>{if(V.st!=='listen')return;const t=[...e.results].map(x=>x[0].transcript.trim()).join(' ').replace(/\s+/g,' ').trim();if(!t)return;V.ok=true;V.quiet=0;V.txt=t;V.kk=Math.min(1,V.kk+.6);vBubble(t);vWarm();clearTimeout(V.tm);const f=e.results[e.results.length-1].isFinal;V.tm=setTimeout(vCut,vWait(t)*(f&&!TOUCH.matches?.5:1))};
   r.onerror=e=>{const k=e.error;if(k==='no-speech'||k==='aborted')return;vPause(k==='not-allowed'||k==='service-not-allowed'?V.ok?'Appuie sur le rond pour parler.':'Micro bloqué. Autorise-le à gauche de l’adresse du site.':k==='audio-capture'?'Aucun micro trouvé.':'La dictée ne répond pas ici. Essaie dans Chrome, ou écris.')};
   r.onend=()=>{V.run=false;vMeter(false);clearTimeout(V.dog);if(V.again){V.again=false;if(V.st==='listen')vListen();return}if(V.st!=='listen')return;if(V.txt){vCut();return}if(++V.quiet>=(TOUCH.matches?1:3))vPause();else setTimeout(()=>{if(V.st==='listen')vListen()},200)};
