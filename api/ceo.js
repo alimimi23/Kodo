@@ -8,7 +8,7 @@
 const SB_URL = process.env.SUPABASE_URL || 'https://xovjdmkoyasjwigrlhrq.supabase.co';
 const SB_KEY = process.env.SUPABASE_ANON_KEY || 'sb_publishable_E_AzWR0KdYNaw6oBC5-l-g_F8R0sBPw';
 const MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5';
-const VOICE_MODEL = process.env.ANTHROPIC_VOICE_MODEL || 'claude-haiku-5-5'; // à la voix, la vitesse compte ; un « oui » qui modifie repasse par MODEL
+const VOICE_MODEL = process.env.ANTHROPIC_VOICE_MODEL || MODEL; // un modèle plus rapide a été essayé : il se trompait dans les additions
 const MAX_ROUNDS = 8;
 
 const DEFAULT_RULES = [
@@ -137,7 +137,8 @@ const VOICE_GUIDE = `MODE VOIX : tu parles avec Ali en direct, comme au téléph
 - Son message vient de la dictée : des mots peuvent être mal compris (« papion » pour Papillon, « spidi » pour Speedy, « quipal » pour Keepall). Retrouve le sens avec ses données. Si tu hésites entre deux sacs ou deux montants, demande lequel.
 - Avant tout outil qui modifie Kōdo, redis en une phrase ce que tu vas enregistrer, avec le nom et le montant, et finis par « je le note ? ». N'appelle l'outil qu'après son oui. S'il corrige, reformule et redemande. Cette règle remplace « sans redemander si l'info est claire ».
 - Quand c'est plus clair en le voyant, utilise open_page, show_bag ou simulate_order. Ces trois outils ne modifient rien : pas besoin de demander. Écris d'abord ta réponse complète, puis appelle l'outil dans le même message : tu n'auras pas de second tour. N'annonce pas que tu affiches quelque chose, il le voit.
-- « Et si je vends N sacs de plus » : simulate_order, avec les chiffres de « simulations » du plan, sans les recalculer.
+- « Et si je vends N sacs de plus », « et avec N cadenas par jour » : lis la réponse dans « simulations » du plan, puis simulate_order. Ne recalcule rien : les totaux sont déjà dans le plan. Un chiffre qui n'y est pas, dis que tu ne l'as pas, ne l'estime pas.
+- Ne lis jamais un identifiant ou un numéro de série, sauf s'il le demande.
 - Une analyse à la voix : 90 mots au maximum, trois points enchaînés à l'oral (d'abord, ensuite, enfin).`;
 const UI_GUIDE = `Écran : tu peux montrer une page, un sac ou une simulation avec open_page, show_bag et simulate_order. Sers-t'en quand Ali demande à voir quelque chose ou pose une question « et si… ». Ils ne modifient rien. Écris d'abord ta réponse complète, puis appelle l'outil dans le même message.`;
 
@@ -352,7 +353,7 @@ ${(ctx._notes || []).map(n => `### ${n.title} (maj ${String(n.updated_at || '').
 
 Quand Ali prend une décision durable (nouveau max, nouveau plan, prix de revente constaté), mets à jour la note concernée avec save_note.
 
-${brief ? `Plan et commandes en cours, calculés par Kōdo à l'instant (${ctx.date}). Ils priment sur les notes ci-dessus, dont certaines sont anciennes : en cas de contradiction (plan, max d'enchère, prix, projets), suis ceci. Ils priment aussi sur les chiffres de tes réponses précédentes, qui datent.
+${brief ? `Plan et commandes en cours, calculés par Kōdo à l'instant (${ctx.date}). Ils priment sur les notes ci-dessus, dont certaines sont anciennes : en cas de contradiction (plan, max d'enchère, prix, projets), suis ceci. Ils priment aussi sur les chiffres de tes réponses précédentes, qui datent. Les totaux y sont déjà faits : lis-les, ne les recalcule pas.
 ${brief}
 
 ` : ''}Vocabulaire : ne dis jamais qu'une vente est « en retard ». Une vente non encaissée est « à encaisser » ; au-delà de 10 jours, elle est « à gérer » par Ali, sans alerte.
