@@ -290,7 +290,7 @@ ${(ctx._notes || []).map(n => `### ${n.title} (maj ${String(n.updated_at || '').
 
 Quand Ali prend une décision durable (nouveau max, nouveau plan, prix de revente constaté), mets à jour la note concernée avec save_note.
 
-${brief ? `Plan et commandes en cours, calculés par Kōdo à l'instant (${ctx.date}). Ils priment sur les notes ci-dessus : le plan de décembre, les max d'enchère et le leasing voiture notés le 2 décembre 2026 sont dépassés.
+${brief ? `Plan et commandes en cours, calculés par Kōdo à l'instant (${ctx.date}). Ils priment sur les notes ci-dessus, dont certaines sont anciennes : en cas de contradiction (plan, max d'enchère, prix, projets), suis ceci.
 ${brief}
 
 ` : ''}Vocabulaire : ne dis jamais qu'une vente est « en retard ». Une vente non encaissée est « à encaisser » ; au-delà de 10 jours, elle est « à gérer » par Ali, sans alerte.
