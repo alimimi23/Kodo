@@ -16,6 +16,7 @@ const TOTAL = Object.values(FILES).reduce((t, f) => t + f[1], 0), CACHE = 'kodo-
 let ort, M, main, flow, mimi, emb, voix, tok, pret = null, tour = 0, file = Promise.resolve();
 /* secondes de calcul pour une seconde de son : mesuré en route, décide de l'avance à prendre avant de parler */
 let vit = .6;
+const PAS = 4;
 
 const post = (m, t) => self.postMessage(m, t || []);
 /* laisse passer les messages (« stop ») entre deux images de son */
@@ -109,13 +110,17 @@ async function dire(id, texte, moi, limite) {
     const vide = T(new Float32Array(0), [1, 0, dim]), un = T(Float32Array.of(1), [1, 1]), zero = T(Float32Array.of(0), [1, 1]);
     garde(await main.run({ sequence: T(new Float32Array(0), [1, 0, L]), text_embeddings: T(E, [1, ids.length, dim]), ...st }), st);
     const sm = {}; M.mimi_states.forEach((e, i) => { const n = e.shape.reduce((a, b) => a * b, 1); sm['mimi_' + i] = e.dtype === 'bool' ? T(new Uint8Array(n).fill(e.key === 'first' ? 1 : 0), e.shape, 'bool') : e.dtype === 'int64' ? T(new BigInt64Array(n), e.shape, 'int64') : T(new Float32Array(n), e.shape); });
-    const max = limite || Math.ceil((ids.length / M.tokens_per_second + M.gen_seconds_padding) * M.frame_rate); let lat = new Float32Array(L).fill(NaN), fin = null, att = [], lot = vit < .55 ? 3 : vit < .85 ? 6 : 1e9, premier = true;
+    const max = limite || Math.ceil((ids.length / M.tokens_per_second + M.gen_seconds_padding) * M.frame_rate); let lat = new Float32Array(L).fill(NaN), fin = null, att = [], premier = true;
+    // l'avance prise avant de parler : 0,24 s si l'ordinateur est rapide, plus s'il l'est moins ; ensuite le son part tous les 4 pas
+    let lot = vit < .55 ? 3 : vit < .85 ? 6 : vit < 1 ? 12 : Math.ceil((P.t.length / 20 * (vit - 1) + .8) / .08);
+    // le décodeur n'a que 1,25 s de mémoire : au-delà de quelques pas à la fois, le début devient inaudible
     const son = async () => {
-      if (!att.length) return; const n = att.length, z = new Float32Array(n * L); att.forEach((a, i) => z.set(a, i * L)); att = [];
-      const o = await mimi.run({ latent: T(z, [1, n, L]), ...sm }); garde(o, sm); const a = Float32Array.from(o.audio.data);
+      if (!att.length) return; const q = att, bouts = []; att = []; lot = PAS;
+      for (let k = 0; k < q.length; k += PAS) { const x = q.slice(k, k + PAS), z = new Float32Array(x.length * L); x.forEach((a, i) => z.set(a, i * L)); const o = await mimi.run({ latent: T(z, [1, x.length, L]), ...sm }); garde(o, sm); bouts.push(o.audio.data); if (moi !== tour) return; }
+      const a = new Float32Array(bouts.reduce((t, b) => t + b.length, 0)); let p = 0; for (const b of bouts) { a.set(b, p); p += b.length; }
       if (premier) { premier = false; for (let i = 0, f = Math.min(a.length, M.sample_rate / 200); i < f; i++) a[i] *= i / f; }
       nb += a.length; for (let i = 0; i < a.length; i += 4) en += a[i] * a[i];
-      if (id >= 0 && moi === tour) post({ k: 'a', id, a }, [a.buffer]); lot = Math.min(12, Math.max(lot, Math.floor(lot / vit * .85)));
+      if (id >= 0 && moi === tour) post({ k: 'a', id, a }, [a.buffer]);
     };
     for (let i = 0; i < max; i++) {
       await souffle(); if (moi !== tour) return false;
