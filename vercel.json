@@ -1,6 +1,7 @@
 {
   "functions": {
     "api/ceo.js": { "maxDuration": 60 },
-    "api/sync.mjs": { "maxDuration": 60 }
+    "api/sync.mjs": { "maxDuration": 60 },
+    "api/track.mjs": { "maxDuration": 60 }
   }
 }
