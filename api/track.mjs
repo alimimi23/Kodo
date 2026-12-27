@@ -1,14 +1,15 @@
-// Kōdo · Suivi DHL en direct
-// Lit l'API officielle « Shipment Tracking - Unified » de DHL, coche les étapes du colis dans Kōdo et renvoie les passages + la date estimée.
-// La clé reste ici (DHL_API_KEY dans Vercel) : la page ne la voit jamais. Réservé à Ali connecté.
+// Kōdo · Suivi de colis en direct
+// Demande à Ship24 où est le colis (DHL ou un autre transporteur), coche les étapes dans Kōdo, renvoie les passages et la date estimée.
+// La clé reste ici (SHIP24_KEY dans Vercel) : la page ne la voit jamais. Réservé à Ali connecté.
+// Sans clé, la page garde le lien cliquable et les étapes à la main.
 import { json, checkEnv, OWNER } from './_lib/ecom.mjs';
 import { db, isOwner, isUuid } from './_lib/duo.mjs';
 
-const API = 'https://api-eu.dhl.com/track/shipments';
-const FRESH = 4 * 60e3, FORCE = 25e3; // l'accès gratuit donne 250 appels par jour : on garde la dernière réponse quelques minutes
+const API = 'https://api.ship24.com/public/v1/trackers';
+const FRESH = 3 * 60e3, FORCE = 20e3;
 const KEEP = new Map();
 
-/* ---- numéro : accepte un lien DHL ou un numéro seul ---- */
+/* ---- numéro : accepte un lien de suivi ou un numéro seul ---- */
 const NO = /^(?=(?:.*\d){6})[A-Z0-9]{8,39}$/;
 const one = v => { const n = String(v || '').split(/[,;\s]+(?=[A-Z0-9]{8})/i)[0].replace(/[\s.\-]/g, '').toUpperCase(); return NO.test(n) ? n : null; };
 export function trackNo(v) {
@@ -19,51 +20,85 @@ export function trackNo(v) {
   return (/[/?&=]/.test(s) ? null : one(s)) || s.split(/[^A-Za-z0-9]+/).map(one).find(x => x && /\d{8}/.test(x)) || null;
 }
 
-/* ---- lecture d'une réponse DHL ---- */
-const RX = {
-  avant: /informations? (?:d['’]exp[ée]dition|sur l['’]envoi|re[çc]ue)|shipment information|[ée]tiquette|label created/i,
-  douane: /douan|customs|clearance/i,
-  fini: /termin|achev|complet|compl[ée]t|lib[ée]r|released|cleared|effectu|finalis/i,
-  tournee: /(?:en cours de|part(?:i|ie) en|sorti[e]? (?:pour|en)) livraison|livraison en cours|courier for delivery|out for delivery|with (?:the )?(?:delivery )?courier|(?:avec|au|par) le (?:coursier|livreur)/i,
-  livre: /^\s*(?:envoi )?(?:livr[ée]e?s?\b|delivered\b|remis\b)/i,
-  souci: /on hold|exception|retard|delay|incorrect|tentative|attempt|absent|refus|bloqu|action requise|further clearance|compl[ée]ment d['’]information/i
+/* ---- phrases : DHL arrive en anglais. Les courantes sont traduites, les autres restent telles quelles. L'ordre compte. ---- */
+const FR = [
+  [/(?:customs|clearance).*(?:complete|released?\b|cleared)|released? (?:by|status by) customs|cleared (?:by )?customs/i, 'dedouane', 'Dédouané'],
+  [/(?:duties|duty|taxes).*(?:pay|pending|await|due|collect)|(?:pay|pending|await)\w*.*(?:duties|duty|taxes)/i, 'souci', 'Taxes à payer pour débloquer le colis'],
+  [/further clearance|(?:customs|clearance).*(?:additional|missing|required|information needed)/i, 'souci', 'Douane : il manque des infos'],
+  [/(?:customs|clearance).*(?:delay|hold|held|exception)/i, 'souci', 'Bloqué en douane'],
+  [/customs|clearance|broker/i, 'douane', 'Douane : dossier en cours'],
+  [/available for (?:pick-?up|collection)|awaiting collection|ready for (?:pick-?up|collection)|service ?point/i, 'relais', 'À récupérer au point relais'],
+  [/out with courier|out for delivery|with (?:the )?(?:delivery )?courier/i, 'tournee', 'En cours de livraison'],
+  [/attempt|not home|unable to deliver/i, 'souci', 'Livreur passé, colis pas remis'],
+  [/refused|not accepted/i, 'souci', 'Livraison refusée'],
+  [/\baddress\b/i, 'souci', 'Adresse à vérifier'],
+  [/return(?:ed|ing)? to|being returned/i, 'souci', 'Retour à l’expéditeur'],
+  [/on hold|\bheld\b/i, 'souci', 'Colis en attente'],
+  [/delay|exception/i, 'souci', 'Retard signalé'],
+  [/^(?:shipment |parcel |package |item )?(?:has been )?delivered\b/i, 'livre', 'Livré'],
+  [/information (?:has been )?received|label created|order created|electronic/i, 'avant', 'Infos du colis reçues'],
+  [/picked up|pick-?up complete/i, 'bouge', 'Colis récupéré'],
+  [/scheduled to depart/i, 'bouge', 'En attente du prochain départ'],
+  [/scheduled for delivery|delivery (?:date )?(?:arranged|scheduled)|as agreed/i, 'bouge', 'Livraison programmée'],
+  [/arrived at .*delivery/i, 'bouge', 'Arrivé à l’agence de livraison'],
+  [/arrived at/i, 'bouge', 'Arrivé au centre de tri'],
+  [/departed|has left/i, 'bouge', 'Parti du centre de tri'],
+  [/transferred through|transit through/i, 'bouge', 'En correspondance'],
+  [/processed/i, 'bouge', 'Traité au centre de tri']
+];
+// Codes de Ship24 : ils priment pour savoir où on en est, et servent de phrase quand le texte est inconnu
+const CODE = {
+  data_order_created: ['avant', 'Infos du colis reçues'], transit_handover: ['bouge', 'Colis récupéré'], destination_arrival: ['bouge', 'Arrivé dans le pays'],
+  customs_received: ['douane', 'Douane : dossier en cours'], customs_cleared: ['dedouane', 'Dédouané'], customs_exception: ['souci', 'Bloqué en douane'], customs_rejected: ['souci', 'Refusé par la douane'],
+  delivery_available_for_pickup: ['relais', 'À récupérer au point relais'], delivery_out_for_delivery: ['tournee', 'En cours de livraison'], delivery_attempted: ['souci', 'Livreur passé, colis pas remis'], delivery_exception: ['souci', 'Souci de livraison'], delivery_delivered: ['livre', 'Livré'],
+  exception_return: ['souci', 'Retour à l’expéditeur'], exception_lost: ['souci', 'Colis perdu'], exception_discarded: ['souci', 'Colis détruit']
 };
 const cap = s => s.toLowerCase().replace(/(^|[\s\-'’(])([a-zà-ÿ])/g, (m, a, b) => a + b.toUpperCase());
-const loc = o => String((o && o.location && o.location.address && o.location.address.addressLocality) || '').trim();
-const city = l => cap(l.split(/\s+-\s+/)[0]).slice(0, 40);
-const raw = e => { const d = String(e.description || ''), s = String(e.status || ''); return (d.includes(' ') ? d : s.includes(' ') ? s : d || s || String(e.remark || '')).trim(); };
-// Le lieu est affiché à part : on l'enlève de la phrase
-const say = e => { const l = loc(e); let t = raw(e); if (l) t = t.split(l).join(' '); return t.replace(/\s+/g, ' ').trim().replace(/[\s.,;:\-]+$/, '').replace(/\s+(?:de|du|à|a|au|en|at|in)$/i, '').replace(/[\s.,;:\-]+$/, '').slice(0, 220); };
-// DHL donne l'heure du lieu de passage : on la garde telle quelle, sans la convertir
-const when = t => { const m = String(t || '').match(/^(\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2}))?/); return m ? { d: m[1], h: m[2] || null } : { d: null, h: null }; };
+const city = l => cap(String(l || '').split(/\s+-\s+|,/)[0]).trim().slice(0, 40);
+const land = l => String(l || '').split(/\s+-\s+|,/).pop().trim().toUpperCase();
+// L'heure donnée est celle du lieu de passage : on la garde telle quelle, sans la convertir
+const when = t => { const m = String(t || '').match(/^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}))?/); return m ? { d: m[1], h: m[2] || null } : { d: null, h: null }; };
+const rough = h => !h || /^(?:00:00|23:5\d)$/.test(h) ? null : h;
 
-export function read(sh) {
-  const list = (Array.isArray(sh.events) ? sh.events : []).slice().sort((a, b) => String(b.timestamp || '').slice(0, 10).localeCompare(String(a.timestamp || '').slice(0, 10)));
-  const ev = list.map(e => ({ ...when(e.timestamp), text: say(e) || 'Passage enregistré', place: city(loc(e)), code: String(e.statusCode || ''), full: raw(e) }));
-  const st = sh.status || {}, top = { ...when(st.timestamp), text: say(st), place: city(loc(st)), full: raw(st), code: String(st.statusCode || '') };
-  if (!ev.length && top.text) ev.push(top);
-  const last = ev[0] || top, code = top.code || last.code;
-  const moved = ev.filter(e => e.code !== 'pre-transit' && !RX.avant.test(e.full));
-  const done = code === 'delivered' || RX.livre.test(last.full || ''), dEv = ev.find(e => e.code === 'delivered' || RX.livre.test(e.full)) || last;
-  const cus = ev.filter(e => RX.douane.test(e.full)), ok = cus.find(e => RX.fini.test(e.full)), out = ev.find(e => RX.tournee.test(e.full));
-  const state = done ? ['livre', 'Livré'] : RX.tournee.test(last.full) ? ['tournee', 'En livraison'] : code === 'failure' || RX.souci.test(last.full) ? ['souci', 'À vérifier'] : !moved.length ? ['avant', 'Pas encore pris en charge'] : RX.douane.test(last.full) && !RX.fini.test(last.full) ? ['douane', 'En douane'] : ['route', 'En route'];
-  const f = sh.estimatedDeliveryTimeFrame || {}, e = when(sh.estimatedTimeOfDelivery || f.estimatedThrough || f.estimatedFrom);
-  const eta = !done && e.d ? { d: e.d, h: e.h && !/^(?:00:00|23:5\d)$/.test(e.h) ? e.h : null } : null;
-  const pris = moved[moved.length - 1] || null;
+function step(e) {
+  const l = String(e.location || '').trim(), raw = String(e.status || '').trim(), f = FR.find(x => x[0].test(raw)), c = CODE[e.statusCode];
+  const bare = (l ? raw.split(l).join(' ') : raw).replace(/\s+/g, ' ').trim().replace(/[\s.,;:\-]+$/, '').slice(0, 220);
+  return { ...when(e.occurrenceDatetime), k: f && f[1] === 'dedouane' ? f[1] : c ? c[0] : f ? f[1] : 'bouge', text: f ? f[2] : c ? c[1] : bare || 'Passage enregistré', place: city(l), land: land(l) };
+}
+
+/* ---- lecture d'un suivi Ship24 ---- */
+export function read(tr) {
+  const sh = tr.shipment || {}, ms = String(sh.statusMilestone || '');
+  // déjà du plus récent au plus ancien ; on ne retrie que par jour, car les heures sont locales à chaque pays
+  const ev = (Array.isArray(tr.events) ? tr.events : []).map(step).sort((a, b) => String(b.d || '').localeCompare(String(a.d || '')));
+  const last = ev[0] || { d: null, h: null, text: '', place: '', k: '' };
+  const phys = ev.filter(e => !['avant', 'douane', 'dedouane'].includes(e.k)); // la douane avance sur papier avant que le colis arrive
+  const done = ms === 'delivered' || !!(phys[0] && phys[0].k === 'livre'), end = ev.find(e => e.k === 'livre') || last;
+  const ok = ev.find(e => e.k === 'dedouane'), out = ev.find(e => e.k === 'tournee' || e.k === 'relais');
+  const state = done ? ['livre', 'Livré']
+    : last.k === 'tournee' ? ['tournee', 'En livraison']
+    : last.k === 'relais' ? ['relais', 'À récupérer']
+    : last.k === 'souci' || ms === 'exception' || ms === 'failed_attempt' ? ['souci', 'À vérifier']
+    : !phys.length ? ['avant', 'Pas encore parti']
+    : last.k === 'douane' && phys[0].land === last.land ? ['douane', 'En douane'] : ['route', 'En route'];
+  const dl = sh.delivery || {}, cr = dl.courierEstimatedDeliveryDate || {}, a = when(cr.to || cr.from), b = when(dl.estimatedDeliveryDate);
+  const eta = done ? null : a.d ? { d: a.d, h: rough(a.h) } : b.d ? { d: b.d, h: null } : null;
+  const pris = phys[phys.length - 1] || null, now = phys[0] || null;
   return {
-    state: { code: state[0], label: state[1] }, eta, pieces: (sh.details && +sh.details.totalNumberOfPieces) || null,
+    state: { code: state[0], label: state[1] }, eta,
     last: { d: last.d, h: last.h, text: last.text, place: last.place },
-    events: ev.slice(0, 60).map(({ d, h, text, place }) => ({ d, h, text, place })),
+    // doc : passage sur papier, il ne compte pas dans le trajet
+    events: ev.slice(0, 60).map(e => ({ d: e.d, h: e.h, text: e.text, place: e.place, ...(phys.includes(e) ? {} : { doc: 1 }) })),
     marks: {
       pris: pris && { d: pris.d, place: pris.place },
-      route: moved.length > 1 || done || out ? { d: moved[0].d, place: moved[0].place } : null,
-      douane: ok ? { d: ok.d, place: ok.place } : out ? { d: out.d, place: '' } : done ? { d: dEv.d, place: '' } : null,
-      livre: done ? { d: dEv.d, h: dEv.h, place: dEv.place } : null
+      route: now && (phys.length > 1 || done || out) ? { d: now.d, place: now.place } : null,
+      douane: ok ? { d: ok.d, place: ok.place } : out ? { d: out.d, place: '' } : done ? { d: end.d, place: '' } : null,
+      livre: done ? { d: end.d, h: end.h, place: end.place } : null
     }
   };
 }
 
-/* ---- étapes du colis : DHL fait foi sur les étapes « auto », les étapes d'Ali ne sont jamais décochées ---- */
+/* ---- étapes du colis : le transporteur fait foi sur les étapes « auto », celles d'Ali ne sont jamais décochées ---- */
 export function applySteps(steps, t) {
   const pick = l => /livr/i.test(l) ? 'livre' : /douan/i.test(l) ? 'douane' : /transit|route|hub/i.test(l) ? 'route' : /dhl|charge|exp[ée]di/i.test(l) ? 'pris' : null;
   const st = (steps || []).map(x => ({ ...x }));
@@ -73,23 +108,29 @@ export function applySteps(steps, t) {
     if (!k) return;
     x.done = !!m; x.date = m ? m.d : null;
     if (m && m.place) x.place = m.place; else delete x.place;
-    if (k === 'livre') { if (m && m.h) x.time = m.h; else delete x.time; if (t.eta) x.eta = t.eta.d; else delete x.eta; }
+    // sans date donnée par le transporteur, celle notée par Ali reste
+    if (k === 'livre') { if (m && m.h) x.time = m.h; else delete x.time; if (t.eta) x.eta = t.eta.d; else if (m) delete x.eta; }
   });
   return st;
 }
 
+const no24 = (why, m) => Object.assign(new Error(m || why), { why });
+async function call(path, init, ms) {
+  return fetch(API + path, { ...init, headers: { Authorization: 'Bearer ' + process.env.SHIP24_KEY.trim(), 'Content-Type': 'application/json', Accept: 'application/json' }, signal: AbortSignal.timeout(ms) });
+}
 async function ask(no, force) {
   const k = KEEP.get(no), age = k ? Date.now() - k.at : Infinity;
   if (k && age < (force ? FORCE : FRESH)) return k;
-  const r = await fetch(`${API}?trackingNumber=${encodeURIComponent(no)}&language=fr`, { headers: { 'DHL-API-Key': process.env.DHL_API_KEY.trim(), Accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
+  let r = await call(`/search/${encodeURIComponent(no)}/results`, {}, 9000);
+  // Premier passage : on déclare le colis (1 des 10 gratuits du mois). Ship24 peut mettre une minute à répondre, il continue de son côté.
+  if (r.status === 404) try { r = await call('/track', { method: 'POST', body: JSON.stringify({ trackingNumber: no }) }, 45000); } catch { throw no24('attente'); }
   if (!r.ok) {
-    if (k && (r.status === 429 || r.status >= 500)) return k; // limite ou panne : on garde la dernière réponse connue
-    const why = r.status === 401 || r.status === 403 ? 'refus' : r.status === 404 ? 'inconnu' : r.status === 429 ? 'limite' : 'panne';
-    throw Object.assign(new Error('dhl ' + r.status), { why });
+    if (k && (r.status === 409 || r.status === 429 || r.status >= 500)) return k; // panne ou pause : on garde la dernière réponse connue
+    throw no24({ 401: 'refus', 403: 'limite', 409: 'attente', 422: 'plan' }[r.status] || 'panne', 'ship24 ' + r.status);
   }
-  const L = (await r.json()).shipments || [], sh = L.find(s => s.service === 'express') || L[0];
-  if (!sh) throw Object.assign(new Error('dhl vide'), { why: 'inconnu' });
-  const v = { at: Date.now(), t: read(sh) };
+  const L = (((await r.json()) || {}).data || {}).trackings || [], tr = L.filter(x => (x.events || []).length).sort((a, b) => b.events.length - a.events.length)[0];
+  if (!tr) { const c = L[0] && L[0].tracker && Date.parse(L[0].tracker.createdAt); throw no24(!c || Date.now() - c < 15 * 60e3 ? 'attente' : 'inconnu'); }
+  const v = { at: Date.now(), t: read(tr) };
   KEEP.set(no, v); if (KEEP.size > 40) KEEP.delete(KEEP.keys().next().value);
   return v;
 }
@@ -105,7 +146,7 @@ export async function POST(request) {
     if (!s) return json({ error: 'Colis introuvable.' }, 404);
     const no = trackNo(s.tracking);
     if (!no) return json({ ok: false, why: 'numero' });
-    if (!(process.env.DHL_API_KEY || '').trim()) return json({ ok: false, why: 'cle', no });
+    if (!(process.env.SHIP24_KEY || '').trim()) return json({ ok: false, why: 'cle', no });
     let v;
     try { v = await ask(no, !!b.fresh); } catch (e) { return json({ ok: false, why: e.why || 'panne', no }); }
     const steps = applySteps(s.steps, v.t);
