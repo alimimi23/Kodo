@@ -114,7 +114,7 @@ const TOOLS = [
   { name: 'save_note', description: "Crée ou remplace une note de la base de connaissances (plan du mois, prix de revente, max d'enchère, décisions…). Réécris la note complète, pas juste le changement.", input_schema: { type: 'object', properties: { title: { type: 'string' }, content: { type: 'string' } }, required: ['title', 'content'] } },
   { name: 'escalate_to_claude', description: "À utiliser dès qu'une info de l'annonce n'est pas sûre (modèle, taille, variante/toile, dimensions, code date, authenticité, défaut ambigu, photos qui ne correspondent pas au sac choisi). Envoie la vérification à Claude (Cowork), qui cherchera sur internet.", input_schema: { type: 'object', properties: { bag_id: { type: 'string' }, question: { type: 'string', description: 'Ce qui doit être vérifié, précisément.' } }, required: ['question'] } },
   { name: 'add_rule', description: "Mémorise une règle permanente donnée par Ali.", input_schema: { type: 'object', properties: { rule: { type: 'string' } }, required: ['rule'] } },
-  { name: 'queue_agent_job', description: "Met une tâche en file pour un agent qui tourne dans Cowork (navigateur d'Ali) : 'sourcing' (analyse Aucnet, favoris), 'tracking' (lire le suivi DHL), 'research' (étude de prix Vestiaire).", input_schema: { type: 'object', properties: { kind: { type: 'string', enum: ['sourcing', 'tracking', 'research'] }, payload: { type: 'object' } }, required: ['kind'] } }
+  { name: 'queue_agent_job', description: "Met une tâche en file pour un agent qui tourne dans Cowork (navigateur d'Ali) : 'sourcing' (analyse Aucnet, favoris), 'research' (étude de prix Vestiaire).", input_schema: { type: 'object', properties: { kind: { type: 'string', enum: ['sourcing', 'research'] }, payload: { type: 'object' } }, required: ['kind'] } }
 ];
 
 // Outils d'écran : exécutés par la page, ils ne modifient aucune donnée
@@ -344,7 +344,8 @@ Comment travailler :
 - Retrouve les sacs, lots, lignes et colis par leur nom dans les données ; utilise leurs id.
 - Pour une description d'annonce (photos fournies) : titre Vinted, description sobre (état, défauts visibles en photo, dimensions, phrase d'authenticité), prix affiché / visé / minimum, puis une version Vestiaire courte. N'invente aucun défaut ni code date que tu ne vois pas.
 - Pour les calculs (tréso de jeudi, commandes, marges), donne des chiffres précis et ronds.
-- Ce qui demande le navigateur d'Ali (Aucnet, suivi DHL, recherches Vestiaire) : mets-le en file avec queue_agent_job et dis-le.
+- Ce qui demande le navigateur d'Ali (Aucnet, recherches Vestiaire) : mets-le en file avec queue_agent_job et dis-le.
+- Colis : dès qu'un numéro DHL est enregistré, Kōdo lit DHL tout seul et coche les étapes (place = lieu du dernier passage, eta = livraison estimée par DHL). « Où est mon colis ? » : réponds avec ces étapes, sans inventer de date. Si Ali te donne un numéro ou un lien DHL, enregistre-le avec update_shipment.
 - taches_ecom_a_deux : tâches de la boutique partagées avec l'associé d'Ali, 50/50 en temps. Celles « pour : associe » ne sont pas à faire par Ali. Tu ne peux ni les ajouter ni les cocher : ça se fait dans Ecom > Tâches.
 - Tu ne supprimes jamais de sac ni de tâche. Tu ne parles jamais d'enchère placée.
 
