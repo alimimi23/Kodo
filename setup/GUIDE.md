@@ -72,14 +72,14 @@ Ensuite, va dans Deployments > ⋯ > Redeploy.
 4. Va dans **Produits** et renseigne le coût fournisseur et l'envoi de chaque produit. Sans ça, le bénéfice est surestimé (Kōdo te le signale).
 5. Dans **Associé**, ajoute les dépenses (abonnement Shopify, applis, stock…) en indiquant qui a payé. Kōdo calcule qui doit combien à l'autre.
 
-## Suivi DHL en direct (Stock > Suivi colis)
-1. Crée un compte gratuit sur https://developer.dhl.com/user/register, puis valide l'e-mail reçu et choisis un mot de passe.
-2. En haut à droite, clique sur ton profil, puis sur **+ Create App**. Nom : `kodo`.
-3. Dans **Select APIs**, choisis **Shipment Tracking - Unified**, clique sur le **+** à côté, puis sur **Create App**. L'accès est accordé tout de suite.
-4. Ouvre l'app créée, clique sur **Show key** à côté de **API Key** et copie la clé (pas l'API Secret).
-5. Dans Vercel > ton projet > Settings > Environment Variables, ajoute `DHL_API_KEY` avec cette clé, puis relance un déploiement (Deployments > ⋯ > Redeploy).
+## Suivi des colis en direct (Stock > Suivi colis)
+Sans clé, le lien collé est cliquable et les étapes se cochent à la main. Avec la clé Ship24, Kōdo lit le colis tout seul.
+1. Crée un compte sur https://dashboard.ship24.com/onboarding et choisis le plan gratuit **Tracking API, per shipment** (pas « per call »).
+2. Va dans **Integrations > API keys** et copie la clé « Default » (elle commence par `apik_`).
+3. Dans Vercel > ton projet > Settings > Environment Variables, ajoute `SHIP24_KEY` avec cette clé, puis relance un déploiement (Deployments > ⋯ > Redeploy).
 
-L'accès gratuit donne 250 lectures par jour. Kōdo vérifie toutes les 8 min quand le Stock est ouvert, toutes les 20 min sur les autres pages.
+Le plan gratuit suit 10 nouveaux colis par mois, DHL et les autres transporteurs. Kōdo vérifie toutes les 5 min quand le Stock est ouvert, toutes les 15 min sur les autres pages.
+DHL réserve sa propre clé à ceux qui expédient avec eux : une demande de particulier est refusée.
 
 ### Fréquences de mise à jour
 - **Shopify** : instantané à chaque commande (webhook), plus un rattrapage toutes les 15 min.
