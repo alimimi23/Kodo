@@ -3362,9 +3362,12 @@ const scrollTo_=id=>el(id).scrollIntoView({behavior:'smooth',block:'center'});
 const planObj=()=>(S.settings&&S.settings.plan)||{};
 const planOrders=()=>Object.entries(planObj()).flatMap(([m,p])=>(p.orders||[]).map(o=>({...o,m,budget:+(o.min||o.budget)||0}))).sort((a,b)=>a.pay.localeCompare(b.pay));
 const nextOrders=()=>planOrders().filter(o=>o.pay>=kToday()&&o.budget>0);
-const lastDay=o=>o.last||o.by;
+const lastDay=o=>o.by;
+/* vendu après la date butoir d'une commande → l'argent ne compte pas pour elle, même s'il pourrait arriver le jour même */
+const butoir=(sold,d)=>{const s=dayISO(sold);nextOrders().forEach(o=>{if(s>o.by&&d<=o.pay)d=plus(isoD(o.pay),1)});return d};
+const orderFrom=o=>{const p=planOrders().filter(x=>x.pay<o.pay).pop();return p&&p.by<o.by?plus(isoD(p.by),1):o.from};
 const saleTarget=()=>planOrders().find(o=>lastDay(o)>=kToday()&&o.budget>0);
-const soldFor=o=>S.bags.filter(b=>b.status==='sold'&&b.sold_at&&dayISO(b.sold_at)>=o.from&&dayISO(b.sold_at)<=lastDay(o)).length;
+const soldFor=o=>S.bags.filter(b=>b.status==='sold'&&b.sold_at&&dayISO(b.sold_at)>=orderFrom(o)&&dayISO(b.sold_at)<=lastDay(o)).length;
 const budgetTxt=o=>eur(o.budget);
 /* bénéfice prévu d'une commande : un pourcentage prudent de son budget (user_prefs.settings.margin_pct) */
 const planMargin=()=>{const v=+(S.settings||{}).margin_pct;return v>0?v:45};
@@ -3397,10 +3400,10 @@ window.kCount=async(id,v)=>{S.settings={...(S.settings||{}),count:{...((S.settin
 function cashPlan(until,order,pace){const end=dayISO(until),pads_=padPlan(order?order.by:plus(until,-PAD_PAY),pace),t=kToday(),inn=[],todo=[],late=[],out=[],later=[],exp=[];
   // date dépassée ou inconnue : attendu sous 5 jours, au plus tard le jour de la prochaine commande
   const soon=(o=>{const a=plus(isoD(t),5);return o&&o.pay<a?o.pay:a})(nextOrders()[0]),put=x=>(!isCounted(x.id)?todo:x.d<=end?inn:late).push(x);
-  S.bags.filter(b=>b.status==='sold'&&!b.payment_received&&b.sold_at).forEach(b=>{const old=daysSince(b.sold_at)>BAG_MAX;put({lab:bagName(b)+(b.partner?' ½':'')+(old?` (vendu le ${frDate(b.sold_at)})`:''),v:myShareBag(b),d:old?soon:plus(b.sold_at,BAG_PAY),id:b.id})});
+  S.bags.filter(b=>b.status==='sold'&&!b.payment_received&&b.sold_at).forEach(b=>{const old=daysSince(b.sold_at)>BAG_MAX;put({lab:bagName(b)+(b.partner?' ½':'')+(old?` (vendu le ${frDate(b.sold_at)})`:''),v:myShareBag(b),d:old?soon:butoir(b.sold_at,plus(b.sold_at,BAG_PAY)),id:b.id})});
   waitEntries().forEach(e=>{const day=(e.date||e.created_at||t).slice(0,10),n=e.description||'Entrée';put({lab:`${n.replace(BAG_LINE,'')||n} (${day>(e.created_at||day).slice(0,10)?'prévu le':'ajouté le'} ${frDate(isoD(day))})`,v:+e.amount||0,d:day>t?day:soon,id:e.id,ent:true,bag:BAG_LINE.test(n)})});
   const pads=[],padL=[];
-  padlockSalesPending().forEach(s=>{const x={v:padSaleMine(s),d:daysSince(s.sale_date)>PAD_MAX?soon:plus(s.sale_date,PAD_PAY)};(x.d<=end?pads:padL).push(x)});
+  padlockSalesPending().forEach(s=>{const x={v:padSaleMine(s),d:daysSince(s.sale_date)>PAD_MAX?soon:butoir(isoD(s.sale_date),plus(s.sale_date,PAD_PAY))};(x.d<=end?pads:padL).push(x)});
   if(pads.length)inn.push({lab:pads.length+' cadenas',v:sum(pads,x=>x.v),n:pads.length,list:pads});if(padL.length)late.push({lab:padL.length+' cadenas',v:sum(padL,x=>x.v)});
   (S.stockPayables||[]).forEach(p=>(payLater(p)?later:out).push({lab:p.description||'À payer',v:+p.amount||0,id:p.id}));
   {const d=partnerDue();if(d>.5)out.push({lab:'À rendre à ton ami',v:d})}
@@ -3446,7 +3449,7 @@ function kOrdersCard(){const box=el('kOrders');if(!box)return;if(K.old){kOldOrde
   const N=newOrders(),t=kToday(),mp=planMargin(),nm=monthName(N.m),de=/^[aâeéèêiîoôuûh]/i.test(nm)?'d’':'de ';if(!K.ordT)K.ord=null;K.ords=[...N.adv.map(g=>g.key),...N.P.map(p=>p.o.pay)];
   const goal=N.pm.goal,tot=N.got+N.next,mx=Math.max(tot,goal?goal[1]:0,1);
   const adv=N.adv.map((g,i)=>{const op=K.ord===g.key,sub=(g.ref||g.key).split('·').pop().replace(/\(.*?\)/g,'').replace(/^\s*Semaine du/,'semaine du').replace(/^Achats du/,'le').trim();
-    return `<div class="ko" onclick="kOrd(${i})"><div class="r"><span><b>Déjà acheté</b> <em>${esc(sub)}</em></span><b class="v">+${eur(g.tot)}</b></div>${wonBar(g)}${groupMeta(g)}${op?`<div class="kdt">${itemRows(g)}</div>`:''}</div>`}).join('');
+    return `<div class="ko" onclick="kOrd(${i})"><div class="r"><span><b>Déjà acheté</b> <em>${esc(sub)}</em></span><b class="${g.tot>=0?'v':'r'}">${g.tot>=0?'+':''}${eur(g.tot)}</b></div>${wonBar(g)}${groupMeta(g)}${op?`<div class="kdt">${itemRows(g)}</div>`:''}</div>`}).join('');
   const pen='<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19.5 8.5l-4-4L4 16z"/></svg>';
   const pre=N.P.map((p,j)=>{const o=p.o,g=p.g,i=N.adv.length+j,op=g&&K.ord===o.pay,fut=o.pay>=t;
     const bud=K.bud===o.pay?`<input id="kBudIn" type="number" inputmode="numeric" min="0" step="50" value="${o.budget}" aria-label="Budget de la commande ${p.n}" onclick="event.stopPropagation()" onkeydown="if(event.key==='Enter')this.blur();else if(event.key==='Escape'){K.bud=null;kOrdersCard()}" onblur="kBudSave(this)"/>`:`<button class="kbe" onclick="event.stopPropagation();kBud('${o.pay}')" aria-label="Changer le budget de la commande ${p.n}">${eur(o.budget)}${pen}</button>`;
@@ -3589,7 +3592,7 @@ function kMoney(){
   el('cT').textContent=o?`Argent pour le ${dm(o.pay)}`:'Argent';morph(el('cTabs'),tabs);document.querySelectorAll('#kOrders [data-pay]').forEach(e=>e.classList.toggle('sel',e.dataset.pay===K.cash));
   const top=o?o.budget:Math.max(500,fin,c.start+c.tIn+c.pads.v);kDial('dial',fin,top,!!o);kDial('cDial',fin,top,!!o);
   const ok=o?fin>=o.budget:fin>=0,txt=`<i></i><span>${o?(K.sim?`Avec ${pl(K.sim,'sac')} : `:'')+(ok?(fin-o.budget>=1?`${K.sim?'':'Budget couvert, '}${eur(fin-o.budget)} de marge`:K.sim?'budget couvert':'Budget couvert'):`${K.sim?'il manque':'Il manque'} ${eur(o.budget-fin)}`):`Ce qu’il te ${fin<0?'manquerait':'resterait'} le ${frDate(until)}`}</span>`;['dSt','cSt'].forEach(x=>{const st=el(x);st.className='dst'+(ok?' v':'');st.innerHTML=txt});
-  morph(el('kLines'),`${line('st','Sur le compte',c.start,'','k')}${line('in',inB.length?`${pl(inB.length,'sac')} vendu${inB.length>1?'s':''}`:'Sacs vendus',tB,'+','v',inB,'Exclure',plusBag)}${tE?line('ie','Autres entrées',tE,'+','v',inE,'Exclure'):''}${line('pi',`${tP?sum(inP,x=>x.n)+' cadenas':'Cadenas'} vendus`,tP,'+','v')}${c.pads.n?line('pf',`${c.pads.n} cadenas à vendre`,c.pads.v,'+','h'):''}${line('out','À payer avant',c.tOut,'−','r',c.out,'Plus tard')}${line('exp','Sorties',c.tExp,'−','r',c.exp)}${c.later.length?note('later',`${eur(c.tLater)} à payer plus tard`,c.later,'Avant'):''}${c.late.length?note('late',`+ ${eur(c.after)} arrivent plus tard`,c.late):''}${c.todo.length?note('todo',`+ ${eur(c.tTodo)} pas comptés`,c.todo,'Compter'):''}`);K.just=0;
+  morph(el('kLines'),`${line('st','Sur le compte',c.start,'','k')}${line('in',inB.length?`${pl(inB.length,'sac')} vendu${inB.length>1?'s':''}`:'Sacs vendus',tB,'+','v',inB,'Exclure',plusBag)}${tE?line('ie','Autres entrées',tE,'+','v',inE,'Exclure'):''}${line('pi',`${tP?sum(inP,x=>x.n)+' cadenas':'Cadenas'} vendus`,tP,'+','v')}${c.pads.n?line('pf',`${c.pads.n} cadenas à vendre`,c.pads.v,'+','h'):''}${line('out','À payer avant',c.tOut,'−','r',c.out,'Plus tard')}${line('exp','Sorties',c.tExp,'−','r',c.exp)}${c.later.length?note('later',`${eur(c.tLater)} à payer plus tard`,c.later,'Avant'):''}${c.late.length?note('late',o?`+ ${eur(c.after)} pour la suite (limite : ${dm(o.by)})`:`+ ${eur(c.after)} arrivent plus tard`,c.late):''}${c.todo.length?note('todo',`+ ${eur(c.tTodo)} pas comptés`,c.todo,'Compter'):''}`);K.just=0;
   // réglages : sacs à vendre en plus, cadenas par jour
   const late=inDays(by)<0,sb1=(o?o.pay:by)>kToday()&&pool.length>0,pLate=inDays(c.pads.by)<0,pb=padStockQty()>0;el('simBox').hidden=!sb1;el('padBox').hidden=!pb;el('kCtl').hidden=!sb1&&!pb;
   if(sb1){el('simT').textContent=`Et si je vends ${K.sim||'…'} sac${K.sim>1?'s':''} ?`;el('simS').textContent=K.sim?`+${eur(simV)} : ${simB.slice(0,2).map(b=>bagName(b).replace(/ (Monogram|Damier.*)$/,'')+(b.partner?' (ta moitié)':'')).join(', ')}${simB.length>2?` et ${pl(simB.length-2,'autre')}`:''}`:`${late?`en main propre avant ${wd(o.pay)}`:`avant ${wd(by)}`}, touche ${pool.length>1?'les sacs':'le sac'} à vendre`;
